@@ -1,0 +1,1753 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<title>Match</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Schibsted+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap');
+
+  :root {
+    color-scheme: dark;
+    --ink:        #0F1116;   /* mesa */
+    --ink-2:      #14161D;
+    --panel:      #181B23;
+    --panel-2:    #1F232D;
+    --paper:      #ECE7DD;   /* texto principal, cor de papel */
+    --paper-dim:  #9AA0AE;
+    --faint:      #636A78;
+    --line:       rgba(236,231,221,.09);
+    --line-2:     rgba(236,231,221,.16);
+
+    /* marca da casa: violeta-tinta */
+    --brand:      #8E86F0;
+    --brand-2:    #6F66D6;
+    --brand-soft: rgba(142,134,240,.16);
+
+    /* marcas de revisão (o coração do match) */
+    --correct:    #74C69D;   /* acertou */
+    --lacuna:     #E3B341;   /* faltou (âmbar) */
+    --excess:     #EC6A6A;   /* sobrou (coral) */
+    --correct-soft: rgba(116,198,157,.14);
+    --lacuna-soft:  rgba(227,179,65,.14);
+    --excess-soft:  rgba(236,106,106,.14);
+
+    --radius:     14px;
+    --shadow:     0 24px 70px rgba(0,0,0,.55);
+    --serif:      'Fraunces', Georgia, serif;
+    --sans:       'Schibsted Grotesk', system-ui, sans-serif;
+    --mono:       'Spline Sans Mono', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(130% 80% at 50% -10%, rgba(142,134,240,.08), transparent 50%),
+      var(--ink);
+    color: var(--paper);
+    line-height: 1.5;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 5px; }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: .67rem; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  .mono { font-family: var(--mono); }
+
+  .screen { min-height: 100dvh; }
+  .screen[hidden] { display: none; }
+  /* Espaço real no fluxo: padding no body de altura 100% pode não ampliar
+     a área rolável quando o conteúdo já ultrapassa essa altura. */
+  #study-screen::after { content: ''; display: block; height: var(--keyboard-space, 0px); overflow-anchor: none; }
+  .wrap { width: min(620px, 100% - 28px); margin: 0 auto; padding: clamp(22px,5vw,42px) 0 72px; }
+
+  /* ===================== TELA INICIAL ===================== */
+  .masthead { margin-bottom: 26px; }
+  .masthead .eyebrow { margin-bottom: 12px; }
+  .masthead h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(2.6rem, 11vw, 4rem);
+    line-height: .96; letter-spacing: -.02em;
+    margin-bottom: .5rem;
+  }
+  /* o título já carrega a assinatura: as três marcas de revisão */
+  .masthead h1 .c1 { color: var(--paper); }
+  .masthead .tagline { color: var(--paper-dim); max-width: 46ch; font-size: 1.02rem; }
+  .proof-legend { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .proof-legend span { font-family: var(--mono); font-size: .7rem; letter-spacing: .04em; display: inline-flex; align-items: center; gap: 7px; color: var(--paper-dim); }
+  .proof-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .pl-c { background: var(--correct); } .pl-l { background: var(--lacuna); } .pl-e { background: var(--excess); }
+
+  /* seletor de modo do app */
+  .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+  .mode-pick button {
+    text-align: left; border: 1px solid var(--line-2); border-radius: var(--radius);
+    background: var(--panel); padding: 16px; transition: border-color .15s ease, background .15s ease;
+  }
+  .mode-pick button .mp-title { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; margin-bottom: 3px; }
+  .mode-pick button .mp-sub { color: var(--paper-dim); font-size: .85rem; }
+  .mode-pick button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+
+  .setup { display: grid; gap: 16px; }
+  .setup[hidden] { display: none; }
+
+  /* cards de configuração (Por categorias) — no estilo do player_estudo */
+  .steps { display: grid; gap: 14px; }
+  .step {
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius);
+    padding: 16px 16px 18px; transition: border-color .2s ease, opacity .2s ease;
+  }
+  .step.locked { opacity: .5; pointer-events: none; }
+  .step.done { border-color: var(--correct-soft); }
+  .step-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .step-num {
+    font-family: var(--mono); font-size: .8rem; color: var(--brand); line-height: 1;
+    border: 1px solid var(--line-2); border-radius: 7px; padding: 2px 7px;
+  }
+  .step.done .step-num { color: var(--correct); border-color: rgba(116,198,157,.45); }
+  .step-title { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; }
+  .step .stack { display: grid; gap: 16px; }
+  .step label.field { display: block; }
+
+  .field-label { font-family: var(--mono); font-size: .67rem; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin-bottom: 7px; display: block; }
+
+  .file-btn {
+    display: inline-flex; align-items: center; gap: 10px; width: 100%;
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: 11px;
+    padding: 13px 15px; font-weight: 500; position: relative;
+    transition: border-color .15s ease;
+  }
+  .file-btn:hover { border-color: var(--brand); }
+  .file-btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .file-btn .ic { color: var(--brand); flex: none; }
+  .file-btn > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }
+  .file-btn.loaded { border-color: var(--correct); }
+  .file-btn.loaded .ic { color: var(--correct); }
+  .ic svg, .icon-btn svg { display: block; pointer-events: none; }
+  .file-meta { color: var(--paper-dim); font-size: .82rem; margin-top: 7px; min-height: 1.1em; }
+  .file-meta.ok { color: var(--correct); } .file-meta.warn { color: var(--lacuna); }
+
+  select, input[type=number], input[type=url], textarea {
+    width: 100%; background: var(--ink-2); border: 1px solid var(--line-2);
+    border-radius: 10px; padding: 12px; font-family: var(--sans);
+  }
+  select:focus, input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  input:disabled { opacity: .45; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .range-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 10px; align-items: center; }
+  .range-row .sep { color: var(--faint); font-size: .85rem; }
+  .mini-btn { border: 1px solid var(--line-2); border-radius: 9px; padding: 10px 12px; font-size: .85rem; background: var(--panel); white-space: nowrap; }
+  .mini-btn:hover:not(:disabled) { border-color: var(--brand); }
+
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--ink-2); border: 1px solid var(--line-2); border-radius: 11px; padding: 4px; }
+  .seg button { border-radius: 8px; padding: 10px 6px; font-weight: 600; font-size: .92rem; color: var(--paper-dim); line-height: 1.15; }
+  .seg button .sg-sub { display: block; font-family: var(--mono); font-weight: 400; font-size: .6rem; letter-spacing: .03em; color: var(--faint); margin-top: 3px; }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #0c0a18; }
+  .seg button[aria-pressed="true"] .sg-sub { color: rgba(12,10,24,.62); }
+  .seg button[disabled] { opacity: .34; }
+  #midia-manual { border-top: 1px solid var(--line-2); padding-top: 10px; }
+  #midia-manual > summary { cursor: pointer; font-size: .82rem; color: var(--paper-dim); list-style: none; user-select: none; }
+  #midia-manual > summary::-webkit-details-marker { display: none; }
+  #midia-manual > summary::before { content: "▸ "; }
+  #midia-manual[open] > summary::before { content: "▾ "; }
+  #midia-manual > *:not(summary) { margin-top: 12px; }
+  .hint { color: var(--paper-dim); font-size: .82rem; min-height: 1em; }
+
+  .media-or { text-align: center; font-family: var(--mono); font-size: .66rem; letter-spacing: .2em; color: var(--faint); text-transform: uppercase; }
+
+  .btn-primary {
+    width: 100%; background: var(--brand); color: #0c0a18;
+    font-family: var(--serif); font-weight: 600; font-size: 1.1rem;
+    border-radius: 12px; padding: 15px; margin-top: 4px;
+    transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease;
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(142,134,240,.3); }
+
+  /* ===================== TELA DE ESTUDO ===================== */
+  .study-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .sh-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .sh-left .eyebrow { letter-spacing: .16em; }
+  .sh-left strong { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-actions { display: flex; gap: 8px; }
+  .icon-btn { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 11px; background: var(--panel); font-size: 1.1rem; transition: border-color .15s ease, color .15s ease; }
+  .icon-btn:hover { border-color: var(--brand); }
+  .icon-btn.on { border-color: var(--brand); color: var(--brand); }
+  .icon-btn.order-fluxo { border-color: var(--correct); color: var(--correct); }
+  .icon-btn.diff-on { border-color: var(--lacuna); color: var(--lacuna); }
+
+  /* barra de progresso */
+  .progress { display: grid; gap: 7px; margin-bottom: 16px; }
+  .progress-bar { height: 6px; border-radius: 999px; background: rgba(236,231,221,.08); overflow: hidden; border: 1px solid var(--line); }
+  .progress-bar .fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--brand-2), var(--brand)); transition: width .25s ease; }
+  .progress-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: .72rem; color: var(--paper-dim); }
+
+  /* mídia (vídeo) */
+  #media-column { display: none; margin-bottom: 16px; }
+  #media-column.active { display: block; }
+  .media-card { display: none; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); overflow: hidden; }
+  .media-card.active { display: block; }
+  .media-card-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: .85rem; color: var(--paper-dim); border-bottom: 1px solid var(--line); }
+  .media-shell { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; }
+  .media-shell iframe, .media-shell video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+  /* cartão de estudo */
+  .study-card { background: linear-gradient(180deg, var(--panel), var(--ink-2)); border: 1px solid var(--line-2); border-radius: 20px; box-shadow: var(--shadow); padding: 24px 22px; }
+
+  .prompt-label { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .prompt-label .tag { font-family: var(--mono); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); border: 1px solid var(--brand-soft); background: var(--brand-soft); border-radius: 6px; padding: 3px 8px; }
+
+  .prompt {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(1.4rem, 6vw, 1.95rem); line-height: 1.3; letter-spacing: -.01em;
+    margin-bottom: 20px; color: var(--paper);
+  }
+
+  textarea#user-input {
+    min-height: 96px; resize: vertical; font-size: 1.1rem; line-height: 1.5;
+    background: var(--ink); border-color: var(--line-2);
+  }
+  textarea#user-input:disabled { opacity: .85; }
+
+  /* match (diff) */
+  #feedback { display: none; margin-top: 18px; }
+  .collation {
+    font-size: clamp(1.15rem, 5vw, 1.4rem); line-height: 1.75; letter-spacing: .005em;
+    padding: 16px 0 4px;
+  }
+  .w { display: inline; }
+  .w-correct { color: var(--correct); }
+  .w-lacuna  { color: var(--lacuna); border-bottom: 2px dotted var(--lacuna); padding-bottom: 1px; }
+  .w-excess  { color: var(--excess); text-decoration: line-through; text-decoration-thickness: 2px; opacity: .9; }
+
+  .original-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .original-row .eyebrow { margin-bottom: 6px; }
+  .original {
+    font-family: var(--serif); font-size: 1.15rem; line-height: 1.5; color: var(--paper);
+    cursor: pointer; border-radius: 8px; padding: 6px 10px; margin: 0 -10px;
+    transition: background .15s ease, color .15s ease;
+  }
+  .original:hover { background: var(--brand-soft); }
+  .original.playing { color: var(--brand); }
+  .also-accepted { font-size: .85rem; color: var(--paper-dim); margin-top: 8px; }
+  .also-accepted b { color: var(--paper); font-weight: 600; }
+
+  /* controles */
+  .controls { display: grid; gap: 10px; margin-top: 20px; }
+  .ctrl-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+  .btn {
+    border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel);
+    padding: 14px 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: border-color .15s ease, transform .1s ease;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--brand); }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn.primary { background: var(--brand); color: #0c0a18; border-color: var(--brand); }
+  .btn.ghost { background: transparent; }
+  .btn-sm { padding: 10px 14px; font-size: .9rem; font-weight: 500; flex: 1; }
+  .btn.hidden { display: none; }
+
+  /* ===================== DRAWER ===================== */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(6,7,10,.7); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+  body.drawer-open .scrim, body.modal-open .scrim { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; z-index: 31; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px rgba(0,0,0,.5); display: flex; flex-direction: column; transition: transform .26s cubic-bezier(.32,.72,0,1); top: 0; right: 0; height: 100dvh; width: min(420px, 92vw); transform: translateX(102%); }
+  body.drawer-open .drawer { transform: translateX(0); }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 18px; border-bottom: 1px solid var(--line); }
+  .drawer-head h2 { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; }
+  .drawer-body { overflow-y: auto; padding: 18px; display: grid; gap: 20px; -webkit-overflow-scrolling: touch; }
+  .group { display: grid; gap: 11px; }
+  .ghost-btn { border: 1px solid var(--line-2); border-radius: 10px; padding: 11px 12px; background: var(--panel); font-weight: 500; font-size: .9rem; text-align: left; transition: border-color .15s ease; }
+  .ghost-btn:hover { border-color: var(--brand); }
+  .ghost-btn.on { border-color: var(--lacuna); color: var(--lacuna); }
+  .ghost-btn.danger:hover { border-color: var(--excess); color: var(--excess); }
+
+  @media (max-width: 620px) {
+    .drawer { top: auto; bottom: 0; left: 0; right: 0; width: 100%; height: min(86dvh,720px); border-left: none; border-top: 1px solid var(--line-2); border-radius: 20px 20px 0 0; transform: translateY(102%); }
+    body.drawer-open .drawer { transform: translateY(0); }
+    .mode-pick { grid-template-columns: 1fr; }
+  }
+
+  /* ===================== MODAL AJUDA ===================== */
+  .modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal[hidden] { display: none; }
+  .modal-card { width: min(560px,100%); max-height: 88dvh; overflow-y: auto; background: var(--ink-2); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
+  .modal-card h2 { font-family: var(--serif); font-weight: 600; margin-bottom: 4px; }
+  .modal-card .lead { color: var(--paper-dim); font-size: .9rem; margin-bottom: 16px; }
+  .modal-x { float: right; }
+  .kbd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .85rem; color: var(--paper-dim); margin-top: 8px; }
+  kbd { font-family: var(--mono); font-size: .74rem; min-width: 22px; border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 7px; background: var(--panel); color: var(--paper); margin-right: 7px; }
+  .help-block { margin-bottom: 16px; }
+  .help-block p { color: var(--paper-dim); font-size: .9rem; }
+
+  /* toast */
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line-2); color: var(--paper); padding: 11px 16px; border-radius: 999px; font-size: .88rem; opacity: 0; transition: opacity .25s ease; z-index: 50; pointer-events: none; box-shadow: var(--shadow); max-width: calc(100% - 32px); text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ===================== TELA INICIAL ===================== -->
+<section class="screen" id="config-screen">
+  <div class="wrap">
+    <div class="masthead">
+      <div class="eyebrow">Produção escrita · FR / EN</div>
+      <h1><span class="c1">Ma</span><span style="color:var(--correct)">t</span><span style="color:var(--lacuna)">c</span><span style="color:var(--excess)">h</span></h1>
+      <p class="tagline">Veja a frase em português, escreva no idioma-alvo e compare sua resposta com o original, palavra por palavra.</p>
+      <div class="proof-legend">
+        <span><i class="pl-c"></i>acertou</span>
+        <span><i class="pl-l"></i>faltou</span>
+        <span><i class="pl-e"></i>sobrou</span>
+      </div>
+    </div>
+
+    <div class="mode-pick" id="mode-pick">
+      <button data-app="categorias" aria-pressed="true">
+        <div class="mp-title">Por categorias</div>
+        <div class="mp-sub">CSV das frases + pasta da categoria</div>
+      </button>
+      <button data-app="midia" aria-pressed="false">
+        <div class="mp-title">Por mídia</div>
+        <div class="mp-sub">txt/srt + áudio, vídeo local ou YouTube</div>
+      </button>
+    </div>
+
+    <!-- SETUP: CATEGORIAS -->
+    <div class="setup" id="setup-categorias">
+      <div class="steps">
+
+        <!-- 01. Frases -->
+        <div class="step" id="step-csv">
+          <div class="step-top"><span class="step-num">01</span><span class="step-title">Frases</span></div>
+          <label class="file-btn" id="csv-btn">
+            <span class="ic">⤓</span><span id="csv-label">Carregar frases.csv</span>
+            <input type="file" id="csv-input" accept=".csv,text/csv" />
+          </label>
+          <div class="file-meta" id="csv-meta">Nenhum arquivo carregado.</div>
+        </div>
+
+        <!-- 02. Categoria e áudios -->
+        <div class="step locked" id="step-audio">
+          <div class="step-top"><span class="step-num">02</span><span class="step-title">Categoria e áudios</span></div>
+          <div class="stack">
+            <label class="field">
+              <span class="field-label">Categoria</span>
+              <select id="category-select"></select>
+            </label>
+
+            <div>
+              <span class="field-label">Áudio da categoria (opcional)</span>
+              <label class="file-btn" id="cat-audio-btn">
+                 <span class="ic"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4a1 1 0 011-1h3.5l2 2H14a1 1 0 011 1v6a1 1 0 01-1 1H2a1 1 0 01-1-1V4z"/></svg></span><span id="cat-audio-label">Carregar pasta da categoria</span>
+                <input type="file" id="cat-audio-input" webkitdirectory directory multiple />
+              </label>
+              <div class="file-meta" id="cat-audio-meta">Pasta com as subpastas fr / en / pt.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03. Sessão -->
+        <div class="step locked" id="step-session">
+          <div class="step-top"><span class="step-num">03</span><span class="step-title">Sessão</span></div>
+          <div class="stack">
+            <div>
+              <span class="field-label">Idioma estudado</span>
+              <div class="seg" id="lang-seg" role="group">
+                <button data-lang="fr" aria-pressed="true">Francês</button>
+                <button data-lang="en" aria-pressed="false">Inglês</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Modo de estudo</span>
+              <div class="seg" id="study-seg" role="group">
+                <button data-study="traducao" aria-pressed="true">Tradução<span class="sg-sub">vê o PT</span></button>
+                <button data-study="situacao" aria-pressed="false">Situação<span class="sg-sub">vê a situação</span></button>
+              </div>
+              <div class="hint" id="study-hint"></div>
+            </div>
+
+            <div>
+              <span class="field-label">Ordem das frases</span>
+              <div class="seg" id="order-seg" role="group">
+                <button data-order="sequencial" aria-pressed="true">Sequencial<span class="sg-sub">por #</span></button>
+                <button data-order="fluxo" aria-pressed="false">Fluxo<span class="sg-sub">ordem_fluxo</span></button>
+                <button data-order="aleatorio" aria-pressed="false">Aleatória<span class="sg-sub">embaralhada</span></button>
+              </div>
+              <div class="hint" id="order-hint"></div>
+            </div>
+
+            <div>
+              <span class="field-label">Frases (intervalo)</span>
+              <div class="range-row">
+                <input type="number" id="cat-start" min="1" value="1" />
+                <span class="sep">até</span>
+                <input type="number" id="cat-end" min="1" value="1" />
+                <button class="mini-btn" id="cat-all">Todas</button>
+              </div>
+              <div class="hint" id="range-hint"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SETUP: POR MÍDIA -->
+    <div class="setup" id="setup-midia" hidden>
+      <div>
+        <span class="field-label">Pasta do vídeo</span>
+        <label class="file-btn" id="folder-video-btn"><span class="ic"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4a1 1 0 011-1h3.5l2 2H14a1 1 0 011 1v6a1 1 0 01-1 1H2a1 1 0 01-1-1V4z"/></svg></span><span id="folder-video-label">Escolher pasta</span>
+          <input type="file" id="folder-video" webkitdirectory directory multiple /></label>
+        <div class="file-meta" id="folder-video-meta">Escolha a pasta do vídeo — carrega os dois .srt e o link.txt.</div>
+      </div>
+
+      <div id="media-pick-wrap" hidden>
+        <span class="field-label">Mídia</span>
+        <div class="seg" id="media-pick" role="group"></div>
+      </div>
+
+      <details id="midia-manual">
+        <summary>Ajustar manualmente</summary>
+      <div class="grid-2">
+        <div>
+          <span class="field-label">Fonte</span>
+          <label class="file-btn" id="src-btn"><span class="ic"><svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5h7l3 3v9a.5.5 0 01-.5.5h-9a.5.5 0 01-.5-.5v-12a.5.5 0 01.5-.5z"/><path d="M8.5 1.5v3h3"/><line x1="3" y1="8" x2="10" y2="8"/><line x1="3" y1="11" x2="7" y2="11"/></svg></span><span id="src-label">txt / srt</span>
+            <input type="file" id="file-source" /></label>
+        </div>
+        <div>
+          <span class="field-label">Alvo</span>
+          <label class="file-btn" id="tgt-btn"><span class="ic"><svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5h7l3 3v9a.5.5 0 01-.5.5h-9a.5.5 0 01-.5-.5v-12a.5.5 0 01.5-.5z"/><path d="M8.5 1.5v3h3"/><line x1="3" y1="8" x2="10" y2="8"/><line x1="3" y1="11" x2="7" y2="11"/></svg></span><span id="tgt-label">txt / srt</span>
+            <input type="file" id="file-target" /></label>
+        </div>
+      </div>
+      <div class="file-meta" id="leg-meta">Carregue as duas listas (mesma ordem).</div>
+
+      <div>
+        <span class="field-label">Mídia (opcional)</span>
+        <label class="file-btn" id="leg-audio-btn"><span class="ic"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4a1 1 0 011-1h3.5l2 2H14a1 1 0 011 1v6a1 1 0 01-1 1H2a1 1 0 01-1-1V4z"/></svg></span><span id="leg-audio-label">Pasta de áudio</span>
+          <input type="file" id="folder-audio" webkitdirectory directory multiple /></label>
+        <div class="media-or" style="margin:10px 0">ou</div>
+        <div style="display:flex; gap:8px;">
+          <input type="url" id="youtube-url" placeholder="URL do YouTube" />
+          <button class="mini-btn" id="btn-youtube-load">▶ YouTube</button>
+        </div>
+        <div class="media-or" style="margin:10px 0">ou</div>
+        <label class="file-btn" id="leg-video-btn"><span class="ic"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="1.5" width="14" height="11" rx="1.5"/><path d="M5 1.5v11M11 1.5v11M1 5.5h4M11 5.5h4M1 9.5h4M11 9.5h4"/></svg></span><span id="leg-video-label">Vídeo local</span>
+          <input type="file" id="file-video" accept="video/*,.mp4,.webm,.mov,.m4v" /></label>
+      </div>
+
+      </details>
+
+      <div>
+        <span class="field-label">Frases (intervalo)</span>
+        <div class="range-row">
+          <input type="number" id="leg-start" min="1" value="1" disabled />
+          <span class="sep">até</span>
+          <input type="number" id="leg-end" min="1" value="1" disabled />
+          <button class="mini-btn" id="leg-all" disabled>Todas</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="start-btn" disabled style="margin-top:20px">Iniciar sessão</button>
+  </div>
+</section>
+
+<!-- ===================== TELA DE ESTUDO ===================== -->
+<section class="screen" id="study-screen" hidden>
+  <div class="wrap">
+    <div class="study-head">
+      <div class="sh-left">
+        <span class="eyebrow" id="sh-context">—</span>
+        <strong id="sh-title">—</strong>
+      </div>
+      <div class="sh-actions">
+        <button class="icon-btn" id="btn-restart" title="Reiniciar frase (I)" aria-label="Reiniciar frase"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg></button>
+        <button class="icon-btn" id="btn-random" title="Ordem: sequencial / fluxo / aleatória" aria-label="Alternar ordem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
+        <button class="icon-btn" id="btn-diff" title="Marcar difícil (D)" aria-label="Marcar difícil">☆</button>
+        <button class="icon-btn" id="btn-help" aria-label="Ajuda">?</button>
+        <button class="icon-btn" id="btn-settings" aria-label="Ajustes" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="7" y2="6"/><circle cx="9.5" cy="6" r="2.5"/><line x1="12" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="13" y2="12"/><circle cx="15.5" cy="12" r="2.5"/><line x1="18" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="7" y2="18"/><circle cx="9.5" cy="18" r="2.5"/><line x1="12" y1="18" x2="20" y2="18"/></svg></button>
+      </div>
+    </div>
+
+    <div class="progress">
+      <div class="progress-bar"><div class="fill" id="progress-fill"></div></div>
+      <div class="progress-meta">
+        <span id="progress-count">Frase 0 / 0</span>
+        <span id="progress-orig"></span>
+      </div>
+    </div>
+
+    <div id="media-column">
+      <div class="media-card" id="youtube-card">
+        <div class="media-card-head"><span>YouTube</span><button class="icon-btn" id="btn-youtube-clear" style="width:30px;height:30px;font-size:.9rem" title="Remover">✕</button></div>
+        <div class="media-shell"><div id="youtube-player"></div></div>
+      </div>
+      <div class="media-card" id="local-video-card">
+        <div class="media-card-head"><span id="local-video-title">Vídeo local</span><button class="icon-btn" id="btn-local-video-clear" style="width:30px;height:30px;font-size:.9rem" title="Remover">✕</button></div>
+        <div class="media-shell"><video id="local-video-player" controls playsinline preload="metadata"></video></div>
+      </div>
+    </div>
+
+    <div class="study-card">
+      <div class="prompt-label"><span class="tag" id="prompt-tag">TRADUZA</span></div>
+      <div class="prompt" id="prompt"></div>
+
+      <textarea id="user-input" placeholder="Escreva a tradução…" spellcheck="false" autocomplete="off"></textarea>
+
+      <div id="feedback">
+        <div class="collation" id="collation"></div>
+        <div class="original-row">
+          <div class="eyebrow">Original</div>
+          <div class="original" id="original" title="Clique para tocar a mídia"></div>
+          <div class="also-accepted" id="also-accepted" hidden></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-main">
+          <button class="btn ghost" id="btn-prev">← Anterior</button>
+          <button class="btn primary" id="btn-check">Verificar ⏎</button>
+          <button class="btn primary hidden" id="btn-next">Próxima →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== DRAWER ===================== -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Ajustes da sessão">
+  <div class="drawer-head"><h2>Ajustes</h2><button class="icon-btn" id="drawer-close" aria-label="Fechar">×</button></div>
+  <div class="drawer-body">
+
+    <div class="group" id="d-categorias-only">
+      <span class="eyebrow">Sessão</span>
+      <div class="seg" id="d-study-seg" role="group">
+        <button data-study="traducao" aria-pressed="true">Tradução</button>
+        <button data-study="situacao" aria-pressed="false">Situação</button>
+      </div>
+      <span class="eyebrow">Idioma</span>
+      <div class="seg" id="d-lang-seg" role="group">
+        <button data-lang="fr" aria-pressed="true">Francês</button>
+        <button data-lang="en" aria-pressed="false">Inglês</button>
+      </div>
+      <span class="eyebrow">Categoria</span>
+      <select id="d-category-select"></select>
+    </div>
+
+    <div class="group">
+      <span class="eyebrow">Intervalo</span>
+      <div class="range-row">
+        <input type="number" id="d-start" min="1" value="1" />
+        <span class="sep">até</span>
+        <input type="number" id="d-end" min="1" value="1" />
+        <button class="mini-btn" id="d-apply">Aplicar</button>
+      </div>
+      <div class="hint" id="d-range-hint"></div>
+    </div>
+
+    <div class="group">
+      <span class="eyebrow">Ordem</span>
+      <div class="seg" id="d-order-seg" role="group">
+        <button data-order="sequencial" aria-pressed="true">Sequencial</button>
+        <button data-order="fluxo" aria-pressed="false">Fluxo</button>
+        <button data-order="aleatorio" aria-pressed="false">Aleatória</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="eyebrow">Difíceis</span>
+      <button class="ghost-btn" id="d-hard">Estudar só os difíceis</button>
+      <button class="ghost-btn danger" id="d-clear-diff">Limpar marcações</button>
+    </div>
+
+    <div class="group">
+      <span class="eyebrow">Sessão</span>
+      <button class="ghost-btn" id="d-new">Nova sessão</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ===================== MODAL AJUDA ===================== -->
+<div class="modal" id="help-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <button class="icon-btn modal-x" id="help-close" aria-label="Fechar">×</button>
+    <h2>Como usar</h2>
+    <p class="lead">Escreva a tradução e compare. As cores mostram o que acertou, o que faltou e o que sobrou.</p>
+    <div class="help-block">
+      <p><b style="color:var(--correct)">Verde</b>: palavra correta. <b style="color:var(--lacuna)">Âmbar pontilhado</b>: faltou (estava no original). <b style="color:var(--excess)">Coral riscado</b>: você digitou a mais.</p>
+    </div>
+    <div class="help-block">
+      <p>Acentos, apóstrofos e maiúsculas são ignorados na comparação. Quando há variantes aceitas (no CSV, separadas por <span class="mono">||</span>), a resposta é comparada contra a variante mais próxima da sua.</p>
+    </div>
+    <div class="help-block">
+      <span class="eyebrow">Atalhos</span>
+      <div class="kbd-grid">
+        <div><kbd>⏎</kbd> verificar / próxima</div>
+        <div><kbd>A</kbd> frase anterior</div>
+        <div><kbd>P</kbd> tocar / pausar mídia</div>
+        <div><kbd>R</kbd> reiniciar mídia</div>
+        <div><kbd>I</kbd> reiniciar frase</div>
+        <div><kbd>D</kbd> marcar difícil</div>
+        <div><kbd>Esc</kbd> fechar painéis</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ================================================================
+   NÚCLEO COMPARTILHADO (dos jogos / player)
+   ================================================================ */
+let ALL_ROWS = [], CATEGORIES = [], PHRASES = [];
+
+function splitVariants(text) {
+  if (!text) return [];
+  let t = text.replace(/\([^)]*\)/g, ' ').trim();
+  const parts = t.split(/\s*\|\|\s*/).map(s => s.trim()).filter(Boolean);
+  return parts.length ? parts : [t];
+}
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const rows = []; let field = '', row = [], q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else q = false; } else field += c; }
+    else { if (c === '"') q = true; else if (c === ';') { row.push(field); field=''; } else if (c === '\n') { row.push(field); rows.push(row); row=[]; field=''; } else if (c === '\r') {} else field += c; }
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.length > 1 || (r.length === 1 && r[0].trim() !== ''));
+}
+function normCat(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
+function prettyLabel(raw){ return raw.replace(/[_-]+/g,' ').split(' ').map(w => w.length ? w[0].toUpperCase()+w.slice(1) : w).join(' '); }
+
+function loadCSV(text) {
+  const rows = parseCSV(text);
+  if (!rows.length) throw new Error('vazio');
+  const header = rows[0].map(h => normCat(h.replace('#','num')));
+  const idx = {
+    num: header.findIndex(h => h==='num'||h===''),
+    categoria: header.indexOf('categoria'),
+    portugues: header.indexOf('portugues'),
+    frances: header.indexOf('frances'),
+    ingles: header.indexOf('ingles'),
+    situacao: header.indexOf('situacao_pt'),
+    ordem: header.indexOf('ordem_fluxo'),
+  };
+  if (idx.num < 0) idx.num = 0;
+  if (idx.categoria < 0 || idx.portugues < 0) throw new Error('colunas esperadas não encontradas');
+  ALL_ROWS = rows.slice(1).filter(r => r[idx.categoria] && r[idx.categoria].trim()).map(r => ({
+    num: parseInt((r[idx.num]||'').trim(),10) || 0,
+    categoria: (r[idx.categoria]||'').trim(),
+    pt: (r[idx.portugues]||'').trim(),
+    fr: idx.frances>=0 ? (r[idx.frances]||'').trim() : '',
+    en: idx.ingles>=0 ? (r[idx.ingles]||'').trim() : '',
+    situacao: idx.situacao>=0 ? (r[idx.situacao]||'').trim() : '',
+    ordem: idx.ordem>=0 ? (parseInt((r[idx.ordem]||'').trim(),10) || null) : null,
+  }));
+  const seen = new Map();
+  ALL_ROWS.forEach(r => { if (!seen.has(r.categoria)) seen.set(r.categoria,{count:0,sit:0,flux:0}); const e=seen.get(r.categoria); e.count++; if (r.situacao) e.sit++; if (r.ordem!=null) e.flux++; });
+  CATEGORIES = Array.from(seen.entries()).map(([raw,e]) => ({ raw, label: prettyLabel(raw), count: e.count, sitCount: e.sit, fluxCount: e.flux }))
+    .sort((a,b) => a.label.localeCompare(b.label,'pt-BR'));
+}
+function buildPhrasesForCategory(rawCat) {
+  const rows = ALL_ROWS.filter(r => r.categoria === rawCat);
+  PHRASES = rows.map((r,i) => {
+    const aFr = splitVariants(r.fr), aEn = splitVariants(r.en);
+    return { id:i+1, num:r.num||(i+1), pt:r.pt, fr:aFr[0]||'', en:aEn[0]||'', answersFr:aFr, answersEn:aEn, situacao:r.situacao||'', ordem:(r.ordem!=null?r.ordem:null) };
+  });
+  return PHRASES;
+}
+
+const AUDIO_NAME_RE = /(?:^|[\/\\])(fr|en|pt)[_\-]([a-z0-9_\-]+?)[_\-](\d+)\.(?:mp3|ogg|wav|m4a|aac|flac|opus)$/i;
+function isAudioFile(f){ return /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(f.name) || (f.type||'').startsWith('audio/'); }
+function parseAudioName(f){ const p=f.webkitRelativePath||f.name; const m=p.match(AUDIO_NAME_RE); return m ? {lang:m[1].toLowerCase(),cat:m[2].toLowerCase(),num:parseInt(m[3],10)} : null; }
+
+/* ================================================================
+   CORREÇÃO (algoritmo original mantido) + variantes
+   ================================================================ */
+function normalizeApostrophes(s){ return s.replace(/['’‘ʼ´`]/g,"'"); }
+function tokenizeWords(s){ return (normalizeApostrophes(s).normalize('NFC').trim().match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []); }
+function normalizeWord(w){ return normalizeApostrophes(w).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/'/g,'').toLowerCase(); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function alignTokenSequences(targetWords, userWords) {
+  const T = targetWords.map(normalizeWord), U = userWords.map(normalizeWord);
+  const m = T.length, n = U.length;
+  const dp = Array.from({length:m+1}, () => Array(n+1).fill(0));
+  for (let i=1;i<=m;i++) dp[i][0]=i;
+  for (let j=1;j<=n;j++) dp[0][j]=j;
+  for (let i=1;i<=m;i++) for (let j=1;j<=n;j++) {
+    if (T[i-1]===U[j-1]) dp[i][j]=dp[i-1][j-1];
+    else dp[i][j]=Math.min(dp[i-1][j]+1, dp[i][j-1]+1);
+  }
+  const ops=[]; let i=m, j=n;
+  while (i>0 || j>0) {
+    const tN=i>0?T[i-1]:null, uN=j>0?U[j-1]:null;
+    if (i>0 && j>0 && tN===uN && dp[i][j]===dp[i-1][j-1]) { ops.push({type:'match',target:targetWords[i-1]}); i--; j--; continue; }
+    if (j>0 && dp[i][j]===dp[i][j-1]+1) { ops.push({type:'extra',user:userWords[j-1]}); j--; continue; }
+    if (i>0 && dp[i][j]===dp[i-1][j]+1) { ops.push({type:'missing',target:targetWords[i-1]}); i--; continue; }
+    if (j>0) { ops.push({type:'extra',user:userWords[j-1]}); j--; } else if (i>0) { ops.push({type:'missing',target:targetWords[i-1]}); i--; }
+  }
+  return ops.reverse();
+}
+function renderAlignedDiff(ops) {
+  return ops.map(op => {
+    if (op.type==='match')   return `<span class="w w-correct">${escapeHtml(op.target)}</span>`;
+    if (op.type==='missing') return `<span class="w w-lacuna">${escapeHtml(op.target)}</span>`;
+    if (op.type==='extra')   return `<span class="w w-excess" title="Digitado: ${escapeHtml(op.user)}">${escapeHtml(op.user)}</span>`;
+    return '';
+  }).join(' ');
+}
+/* escolhe a variante mais próxima do que o usuário escreveu (menos erros) */
+function chooseBestVariant(answers, userWords) {
+  let best = null;
+  (answers && answers.length ? answers : ['']).forEach(ans => {
+    const tw = tokenizeWords(ans);
+    const ops = alignTokenSequences(tw, userWords);
+    const errors = ops.reduce((a,o) => a + (o.type==='match'?0:1), 0);
+    if (!best || errors < best.errors || (errors===best.errors && tw.length > best.len)) {
+      best = { ops, errors, chosen: ans, len: tw.length };
+    }
+  });
+  return best;
+}
+
+/* ================================================================
+   ESTADO
+   ================================================================ */
+const VIDEO_LEAD_IN = 0.2, VIDEO_TAIL_OUT = 0.1, VIDEO_CLIP_END_EPSILON = 0.08;
+
+const state = {
+  appMode: 'categorias',     // 'categorias' | 'mídia'
+  // categorias
+  category: '', lang: 'fr', studyMode: 'traducao',
+  // mídia
+  rawSource: null, rawTarget: null, pendingAudioFiles: [],
+  // sessão
+  data: [],                  // todas as frases disponíveis (universo)
+  session: [],               // subconjunto em estudo (intervalo / difíceis)
+  curIndex: 0,
+  orderMode: 'sequencial', navWrapped: false, isChecked: false, ignoreEnterUntil: 0,
+  hardMode: false,
+  difficult: new Set(),
+  start: 1, end: 1,
+  // mídia
+  currentAudio: null, youtubePlayer: null, localVideoObjectUrl: '',
+  media: { mode:'none', youtubeUrl:'', youtubeVideoId:'', youtubeReady:false, youtubeApiReady:false, localVideoName:'', localVideoReady:false, clipTimer:null, clipPoll:null, clipEnded:false },
+};
+let catAudioFiles = { fr:{}, en:{}, pt:{} }; // num -> File (modo categorias)
+let sessionAudioUrls = [];                    // urls criados por sessão (revogar ao reconstruir)
+let revealUserInput = () => {};               // definido em setupKeyboardInset (teclado virtual)
+let revealStudyResult = () => requestAnimationFrame(() => els.btnNext.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+
+const $ = id => document.getElementById(id);
+const els = {
+  configScreen: $('config-screen'), studyScreen: $('study-screen'),
+  modePick: $('mode-pick'), setupCat: $('setup-categorias'), setupLeg: $('setup-midia'),
+  csvInput: $('csv-input'), csvBtn: $('csv-btn'), csvLabel: $('csv-label'), csvMeta: $('csv-meta'),
+  stepCsv: $('step-csv'), stepAudio: $('step-audio'), stepSession: $('step-session'),
+  categorySelect: $('category-select'),
+  langSeg: $('lang-seg'), studySeg: $('study-seg'), studyHint: $('study-hint'),
+  orderSeg: $('order-seg'), orderHint: $('order-hint'),
+  catStart: $('cat-start'), catEnd: $('cat-end'), catAll: $('cat-all'), rangeHint: $('range-hint'),
+  catAudioBtn: $('cat-audio-btn'), catAudioInput: $('cat-audio-input'), catAudioLabel: $('cat-audio-label'), catAudioMeta: $('cat-audio-meta'),
+  fileSource: $('file-source'), srcBtn: $('src-btn'), srcLabel: $('src-label'),
+  fileTarget: $('file-target'), tgtBtn: $('tgt-btn'), tgtLabel: $('tgt-label'),
+  legMeta: $('leg-meta'),
+  folderAudio: $('folder-audio'), legAudioBtn: $('leg-audio-btn'), legAudioLabel: $('leg-audio-label'),
+  youtubeUrl: $('youtube-url'), btnYoutubeLoad: $('btn-youtube-load'),
+  fileVideo: $('file-video'), legVideoBtn: $('leg-video-btn'), legVideoLabel: $('leg-video-label'),
+  folderVideo: $('folder-video'), folderVideoBtn: $('folder-video-btn'), folderVideoLabel: $('folder-video-label'), folderVideoMeta: $('folder-video-meta'),
+  mediaPickWrap: $('media-pick-wrap'), mediaPick: $('media-pick'),
+  legStart: $('leg-start'), legEnd: $('leg-end'), legAll: $('leg-all'),
+  startBtn: $('start-btn'),
+
+  shContext: $('sh-context'), shTitle: $('sh-title'),
+  btnRestart: $('btn-restart'), btnRandom: $('btn-random'), btnDiff: $('btn-diff'), btnHelp: $('btn-help'), btnSettings: $('btn-settings'),
+  progressFill: $('progress-fill'), progressCount: $('progress-count'), progressOrig: $('progress-orig'),
+  mediaColumn: $('media-column'),
+  youtubeCard: $('youtube-card'), youtubePlayer: $('youtube-player'), btnYoutubeClear: $('btn-youtube-clear'),
+  localVideoCard: $('local-video-card'), localVideoPlayer: $('local-video-player'), localVideoTitle: $('local-video-title'), btnLocalVideoClear: $('btn-local-video-clear'),
+  promptTag: $('prompt-tag'), prompt: $('prompt'), userInput: $('user-input'),
+  feedback: $('feedback'), collation: $('collation'), original: $('original'), alsoAccepted: $('also-accepted'),
+  btnPrev: $('btn-prev'), btnCheck: $('btn-check'), btnNext: $('btn-next'),
+
+  scrim: $('scrim'), drawer: $('drawer'), drawerClose: $('drawer-close'),
+  dCatOnly: $('d-categorias-only'), dStudySeg: $('d-study-seg'), dLangSeg: $('d-lang-seg'), dCategorySelect: $('d-category-select'),
+  dOrderSeg: $('d-order-seg'),
+  dStart: $('d-start'), dEnd: $('d-end'), dApply: $('d-apply'), dRangeHint: $('d-range-hint'),
+  dHard: $('d-hard'), dClearDiff: $('d-clear-diff'), dNew: $('d-new'),
+
+  helpModal: $('help-modal'), helpClose: $('help-close'),
+};
+
+function setSeg(seg, attr, val){ seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr]===val))); }
+function showToast(msg, ms=3000){ const t=$('toast'); t.textContent=msg; t.style.opacity='1'; clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.opacity='0',ms); }
+function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+
+/* ================================================================
+   PARSE txt / srt (Por mídia)
+   ================================================================ */
+function parseSrtTimestampToSeconds(ts){ const m=ts.trim().match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$/); if(!m) return null; const[,h,mi,s,ms]=m; return +h*3600 + +mi*60 + +s + +ms/1000; }
+function parseSRT(text){
+  return text.trim().replace(/\r\n/g,'\n').split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n');
+    const timing = lines.find(l => l.includes('-->'));
+    let start=null, end=null;
+    if (timing){ const [a,b]=timing.split('-->'); start=parseSrtTimestampToSeconds(a); end=parseSrtTimestampToSeconds((b||'').trim().split(/\s+/)[0]); }
+    const txt = lines.filter(l => !l.match(/^\d+$/) && !l.includes('-->')).join(' ').replace(/<[^>]*>/g,'').trim();
+    return txt ? { text:txt, start, end } : null;
+  }).filter(Boolean);
+}
+function parseTXT(text){ return text.trim().replace(/\r\n/g,'\n').split('\n').map(l=>l.trim()).filter(Boolean).map(t=>({text:t,start:null,end:null})); }
+async function readFileParsed(file){
+  const txt = await file.text();
+  return file.name.toLowerCase().endsWith('.srt') ? parseSRT(txt) : parseTXT(txt);
+}
+
+/* ================================================================
+   MÍDIA — áudio mp3
+   ================================================================ */
+function curItem(){ return state.session[state.curIndex] || null; }
+function getCurrentAudioSrc(){ const it=curItem(); return it && it.audioSrc ? it.audioSrc : null; }
+
+function stopAndCleanupCurrentAudio(){
+  if (!state.currentAudio) return;
+  state.currentAudio.pause(); state.currentAudio.currentTime=0;
+  state.currentAudio.onended=state.currentAudio.onpause=state.currentAudio.onplay=null;
+  state.currentAudio=null;
+  els.original.classList.remove('playing');
+}
+function ensureCurrentAudio(){
+  const src = getCurrentAudioSrc();
+  if (!src) return null;
+  if (!state.currentAudio || state.currentAudio.src !== src) {
+    stopAndCleanupCurrentAudio();
+    const a = new Audio(src);
+    a.onplay = () => els.original.classList.add('playing');
+    a.onpause = () => els.original.classList.remove('playing');
+    a.onended = () => els.original.classList.remove('playing');
+    state.currentAudio = a;
+  }
+  return state.currentAudio;
+}
+function playCurrentAudio(fromStart=false, {notifyIfMissing=false, toggleIfPlaying=false}={}){
+  const a = ensureCurrentAudio();
+  if (!a) { if (notifyIfMissing) showToast('Sem áudio para esta frase.'); return; }
+  if (toggleIfPlaying && !fromStart && !a.paused) { a.pause(); return; }
+  if (fromStart) { a.pause(); a.currentTime=0; }
+  a.play().catch(()=>{});
+}
+function pauseCurrentAudio(){ if (state.currentAudio) state.currentAudio.pause(); }
+function restartCurrentAudio(){ playCurrentAudio(true, {notifyIfMissing:true}); }
+
+/* ===== vídeo local ===== */
+function clearClipTimer(){
+  if (state.media.clipTimer){ clearTimeout(state.media.clipTimer); state.media.clipTimer=null; }
+  if (state.media.clipPoll){ clearInterval(state.media.clipPoll); state.media.clipPoll=null; }
+}
+function getCurrentVideoClipBounds(){
+  const it = curItem();
+  if (!it || it.startTime==null || it.endTime==null) return null;
+  const clipStart = Math.max(0, it.startTime - VIDEO_LEAD_IN);
+  const clipEnd = Math.max(clipStart+0.1, it.endTime + VIDEO_TAIL_OUT);
+  return { clipStart, clipEnd };
+}
+function pauseLocalVideo({markClipEnded=false}={}){ clearClipTimer(); state.media.clipEnded=markClipEnded; if (els.localVideoPlayer) els.localVideoPlayer.pause(); els.original.classList.remove('playing'); }
+function clearLocalVideoMedia({resetInput=false}={}){
+  pauseLocalVideo();
+  if (state.localVideoObjectUrl){ URL.revokeObjectURL(state.localVideoObjectUrl); state.localVideoObjectUrl=''; }
+  state.media.localVideoName=''; state.media.localVideoReady=false;
+  els.localVideoPlayer.removeAttribute('src'); els.localVideoPlayer.load();
+  els.localVideoCard.classList.remove('active'); els.localVideoTitle.textContent='Vídeo local';
+  if (state.media.mode==='localVideo') setMediaMode('none');
+  if (resetInput){ els.fileVideo.value=''; els.legVideoLabel.textContent='Vídeo local'; els.legVideoBtn.classList.remove('loaded'); }
+}
+function activateLocalVideoMedia(file){
+  if (!file) return;
+  pauseCurrentMedia(); clearMp3Media({resetInput:true}); clearYoutubeMedia({resetInput:true}); clearLocalVideoMedia();
+  state.localVideoObjectUrl = URL.createObjectURL(file);
+  state.media.localVideoName = file.name; state.media.localVideoReady=false;
+  els.localVideoPlayer.src = state.localVideoObjectUrl;
+  els.localVideoTitle.textContent = file.name;
+  els.localVideoCard.classList.add('active');
+  els.localVideoPlayer.onloadedmetadata = () => { state.media.localVideoReady=true; showToast('Vídeo local pronto.'); };
+  els.localVideoPlayer.onplay = () => els.original.classList.add('playing');
+  els.localVideoPlayer.onpause = () => els.original.classList.remove('playing');
+  els.localVideoPlayer.onended = () => els.original.classList.remove('playing');
+  setMediaMode('localVideo');
+  els.legVideoLabel.textContent = '✓ ' + file.name; els.legVideoBtn.classList.add('loaded');
+}
+function playCurrentLocalVideoClip(fromStart=true){
+  if (!els.localVideoPlayer || !state.media.localVideoReady){ showToast('O vídeo ainda não está pronto.'); return; }
+  const b = getCurrentVideoClipBounds();
+  if (!b){ showToast('A frase atual não tem timestamps.'); return; }
+  clearClipTimer();
+  const v = els.localVideoPlayer; const {clipStart,clipEnd}=b; const now=v.currentTime||clipStart;
+  const outside = state.media.clipEnded || now<clipStart || now>=clipEnd-VIDEO_CLIP_END_EPSILON;
+  const seek = fromStart || outside;
+  try {
+    state.media.clipEnded=false;
+    if (seek) v.currentTime=clipStart;
+    v.play().catch(()=>{});
+    // malha fechada: pausa pelo tempo REAL do vídeo, não por relógio de parede
+    const deadline = Date.now() + (clipEnd-clipStart)*1000 + 12000; // rede de segurança contra stall
+    state.media.clipPoll = setInterval(() => {
+      if (v.currentTime >= clipEnd-VIDEO_CLIP_END_EPSILON || Date.now() > deadline) pauseLocalVideo({markClipEnded:true});
+    }, 80);
+  } catch(e){}
+}
+
+/* ===== mp3 (Por mídia) ===== */
+function clearMp3Media({resetInput=false}={}){
+  stopAndCleanupCurrentAudio();
+  state.pendingAudioFiles=[];
+  if (resetInput){ els.folderAudio.value=''; els.legAudioLabel.textContent='Pasta de áudio'; els.legAudioBtn.classList.remove('loaded'); }
+}
+
+/* ===== YouTube ===== */
+function extractYouTubeVideoId(url){
+  try { const u=new URL(url.trim()); const host=u.hostname.replace(/^www\./,'');
+    if (host==='youtu.be') return u.pathname.split('/').filter(Boolean)[0]||null;
+    if (host.endsWith('youtube.com')){ if (u.pathname==='/watch') return u.searchParams.get('v'); const p=u.pathname.split('/').filter(Boolean); if (['embed','shorts','live'].includes(p[0])) return p[1]||null; }
+  } catch(e){ return null; }
+  return null;
+}
+function loadYouTubeIframeApi(){
+  return new Promise(resolve => {
+    if (window.YT && window.YT.Player){ state.media.youtubeApiReady=true; resolve(); return; }
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (typeof prev==='function') prev(); state.media.youtubeApiReady=true; resolve(); };
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')){ const tag=document.createElement('script'); tag.src='https://www.youtube.com/iframe_api'; document.getElementsByTagName('script')[0].parentNode.insertBefore(tag, document.getElementsByTagName('script')[0]); }
+  });
+}
+function getYouTubeEmbedOrigin(){ return (location.protocol==='http:'||location.protocol==='https:') ? location.origin : ''; }
+function applyYouTubeIframeAttributes(){ const f=document.querySelector('#youtube-card iframe'); if(!f) return; f.setAttribute('referrerpolicy','strict-origin-when-cross-origin'); f.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'); f.setAttribute('allowfullscreen',''); }
+function clearYoutubeClipTimer(){ clearClipTimer(); }
+function pauseYoutubeVideo({markClipEnded=false}={}){ clearClipTimer(); state.media.clipEnded=markClipEnded; if (state.youtubePlayer && state.media.youtubeReady){ try{ state.youtubePlayer.pauseVideo(); }catch(e){} } els.original.classList.remove('playing'); }
+function clearYoutubeMedia({resetInput=false}={}){
+  pauseYoutubeVideo();
+  state.media.youtubeUrl=''; state.media.youtubeVideoId=''; state.media.youtubeReady=false;
+  if (state.youtubePlayer){ try{ state.youtubePlayer.destroy(); }catch(e){} state.youtubePlayer=null; }
+  els.youtubeCard.classList.remove('active');
+  if (state.media.mode==='youtube') setMediaMode('none');
+  const shell = els.youtubeCard.querySelector('.media-shell');
+  if (shell){ shell.innerHTML='<div id="youtube-player"></div>'; els.youtubePlayer=$('youtube-player'); }
+  if (resetInput) els.youtubeUrl.value='';
+}
+async function activateYouTubeMedia(url){
+  const id = extractYouTubeVideoId(url);
+  if (!id){ showToast('URL do YouTube inválida.'); return; }
+  if (location.protocol==='file:') showToast('Para evitar o erro 153, abra por um servidor local (http://localhost).', 6000);
+  pauseCurrentMedia(); clearMp3Media({resetInput:true}); clearLocalVideoMedia({resetInput:true}); clearYoutubeMedia();
+  setMediaMode('youtube');
+  state.media.youtubeUrl=url.trim(); state.media.youtubeVideoId=id;
+  els.youtubeCard.classList.add('active');
+  await loadYouTubeIframeApi();
+  const origin = getYouTubeEmbedOrigin();
+  const playerVars = { enablejsapi:1, playsinline:1, rel:0 }; if (origin) playerVars.origin=origin;
+  state.youtubePlayer = new YT.Player('youtube-player', { width:'100%', height:'100%', videoId:id, playerVars, events:{
+    onReady:()=>{ applyYouTubeIframeAttributes(); state.media.youtubeReady=true; showToast('YouTube pronto.'); },
+    onStateChange:(e)=>{ applyYouTubeIframeAttributes(); if (e.data===YT.PlayerState.PLAYING) els.original.classList.add('playing'); else els.original.classList.remove('playing'); },
+    onError:(e)=>{ applyYouTubeIframeAttributes(); if (e && e.data===153) showToast('Erro 153: Referer inválido. Use http://localhost.', 7000); else showToast('Não foi possível carregar o vídeo.'); },
+  }});
+}
+function playCurrentVideoClip(fromStart=true){
+  if (!state.youtubePlayer || !state.media.youtubeReady){ showToast('O vídeo ainda não está pronto.'); return; }
+  const b = getCurrentVideoClipBounds(); if (!b){ showToast('A frase atual não tem timestamps.'); return; }
+  clearYoutubeClipTimer();
+  const {clipStart,clipEnd}=b;
+  const now = typeof state.youtubePlayer.getCurrentTime==='function' ? state.youtubePlayer.getCurrentTime() : clipStart;
+  const outside = state.media.clipEnded || now<clipStart || now>=clipEnd-VIDEO_CLIP_END_EPSILON;
+  const seek = fromStart || outside;
+  try {
+    state.media.clipEnded=false;
+    if (seek) state.youtubePlayer.seekTo(clipStart,true);
+    state.youtubePlayer.playVideo();
+    // malha fechada: pausa quando o tempo REAL do vídeo cruza clipEnd.
+    // Robusto à latência de seek/buffer do YouTube no mobile (o timer antigo
+    // contava por relógio de parede e cortava cedo / começava tarde).
+    const deadline = Date.now() + (clipEnd-clipStart)*1000 + 12000; // rede de segurança contra stall
+    state.media.clipPoll = setInterval(() => {
+      let t;
+      try { t = state.youtubePlayer.getCurrentTime(); } catch(e){ return; }
+      if (t >= clipEnd-VIDEO_CLIP_END_EPSILON || Date.now() > deadline) pauseYoutubeVideo({markClipEnded:true});
+    }, 80);
+  } catch(e){}
+}
+
+/* ===== mídia unificada ===== */
+function setMediaMode(mode){
+  state.media.mode = mode;
+  els.youtubeCard.classList.toggle('active', mode==='youtube');
+  els.localVideoCard.classList.toggle('active', mode==='localVideo');
+  const hasVideo = mode==='youtube' || mode==='localVideo';
+  els.mediaColumn.classList.toggle('active', hasVideo);
+  els.studyScreen.classList.toggle('video-active', hasVideo);
+}
+function playCurrentMedia(fromStart=false, options={}){
+  if (state.media.mode==='mp3') playCurrentAudio(fromStart, options);
+  else if (state.media.mode==='youtube') playCurrentVideoClip(Boolean(fromStart||options.fromStart));
+  else if (state.media.mode==='localVideo') playCurrentLocalVideoClip(Boolean(fromStart||options.fromStart));
+}
+function pauseCurrentMedia(){ if (state.media.mode==='mp3') pauseCurrentAudio(); else if (state.media.mode==='youtube') pauseYoutubeVideo(); else if (state.media.mode==='localVideo') pauseLocalVideo(); }
+function toggleCurrentMedia(){
+  if (state.media.mode==='mp3'){ playCurrentAudio(false,{notifyIfMissing:true,toggleIfPlaying:true}); return; }
+  if (state.media.mode==='youtube'){ if (!state.youtubePlayer||!state.media.youtubeReady){ showToast('O vídeo ainda não está pronto.'); return; } const sc=state.youtubePlayer.getPlayerState(); if (sc===YT.PlayerState.PLAYING) pauseYoutubeVideo(); else playCurrentVideoClip(false); return; }
+  if (state.media.mode==='localVideo'){ if (!els.localVideoPlayer||!state.media.localVideoReady){ showToast('O vídeo ainda não está pronto.'); return; } if (!els.localVideoPlayer.paused) pauseLocalVideo(); else playCurrentLocalVideoClip(false); return; }
+  showToast('Nenhuma mídia ativa.');
+}
+function restartCurrentMedia(){ if (state.media.mode==='mp3') restartCurrentAudio(); else if (state.media.mode==='youtube') playCurrentVideoClip(true); else if (state.media.mode==='localVideo') playCurrentLocalVideoClip(true); else showToast('Nenhuma mídia ativa.'); }
+
+/* ================================================================
+   TELA INICIAL — fluxo
+   ================================================================ */
+function setAppMode(mode){
+  state.appMode = mode;
+  setSeg(els.modePick, 'app', mode);
+  els.setupCat.hidden = mode !== 'categorias';
+  els.setupLeg.hidden = mode !== 'midia';
+  if (mode!=='categorias' && state.orderMode==='fluxo') state.orderMode='sequencial';
+  reflectOrderMode();
+  refreshStartGate();
+}
+
+/* --- categorias --- */
+function loadCSVFile(file){
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      loadCSV(r.result);
+      els.csvMeta.textContent = `${ALL_ROWS.length} frases · ${CATEGORIES.length} categorias.`;
+      els.csvMeta.className = 'file-meta ok';
+      els.csvLabel.textContent = 'Trocar frases'; els.csvBtn.classList.add('loaded');
+      els.stepCsv.classList.add('done');
+      els.stepAudio.classList.remove('locked');
+      els.stepSession.classList.remove('locked');
+      populateCategorySelects();
+      onCategoryChange();
+    } catch(e){ els.csvMeta.textContent='Não consegui ler o CSV: '+e.message; els.csvMeta.className='file-meta warn'; }
+  };
+  r.readAsText(file, 'utf-8');
+}
+function populateCategorySelects(){
+  const opts = CATEGORIES.map(c => `<option value="${c.raw}">${c.label} · ${c.count}${c.sitCount?` · ${c.sitCount} sit`:''}</option>`).join('');
+  els.categorySelect.innerHTML = opts;
+  els.dCategorySelect.innerHTML = opts;
+}
+function selectedCatMeta(){ return CATEGORIES.find(c => c.raw === els.categorySelect.value); }
+function onCategoryChange(){
+  state.category = els.categorySelect.value;
+  buildPhrasesForCategory(state.category);
+  // situação disponível?
+  const meta = selectedCatMeta();
+  const hasSit = meta && meta.sitCount > 0;
+  els.studySeg.querySelector('[data-study="situacao"]').disabled = !hasSit;
+  if (!hasSit && state.studyMode==='situacao'){ state.studyMode='traducao'; setSeg(els.studySeg,'study','traducao'); }
+  els.studyHint.textContent = meta ? (hasSit ? `${meta.sitCount}/${meta.count} frases com situação.` : 'Esta categoria ainda não tem situações.') : '';
+  refreshOrderAvailability();
+  syncConfigRangeFull();
+  // limpa áudio carregado (era de outra categoria)
+  catAudioFiles = { fr:{}, en:{}, pt:{} };
+  els.catAudioMeta.textContent='Pasta com as subpastas fr / en / pt.'; els.catAudioMeta.className='file-meta';
+  els.catAudioLabel.textContent='Carregar pasta da categoria'; els.catAudioBtn.classList.remove('loaded');
+  refreshStartGate();
+}
+function loadCatAudioFolder(fileList){
+  const files = Array.from(fileList||[]).filter(isAudioFile);
+  catAudioFiles = { fr:{}, en:{}, pt:{} };
+  const selNorm = normCat(state.category); let matched=0, other=0;
+  files.forEach(f => { const info=parseAudioName(f); if (!info) return; if (normCat(info.cat)!==selNorm){ other++; return; } if (!catAudioFiles[info.lang]) catAudioFiles[info.lang]={}; catAudioFiles[info.lang][info.num]=f; matched++; });
+  const n=PHRASES.length, fr=Object.keys(catAudioFiles.fr).length, en=Object.keys(catAudioFiles.en).length;
+  if (!matched){ els.catAudioMeta.textContent = other ? `Nenhum áudio desta categoria. (${other} de outra ignorados.)` : 'Nenhum áudio reconhecido.'; els.catAudioMeta.className='file-meta warn'; els.catAudioLabel.textContent='Tentar outra pasta'; }
+  else { els.catAudioMeta.innerHTML=`🇫🇷 ${fr}/${n} · 🇬🇧 ${en}/${n}`; els.catAudioMeta.className='file-meta ok'; els.catAudioLabel.textContent='Trocar pasta'; els.catAudioBtn.classList.add('loaded'); }
+}
+
+/* --- Por mídia --- */
+async function loadLegacyFile(which, file){
+  if (!file) return;
+  const parsed = await readFileParsed(file);
+  if (which==='source'){ state.rawSource = parsed; els.srcLabel.textContent = '✓ '+file.name; els.srcBtn.classList.add('loaded'); }
+  else { state.rawTarget = parsed; els.tgtLabel.textContent = '✓ '+file.name; els.tgtBtn.classList.add('loaded'); }
+  if (state.rawSource && state.rawTarget){
+    const total = Math.min(state.rawSource.length, state.rawTarget.length);
+    els.legStart.disabled=false; els.legEnd.disabled=false; els.legAll.disabled=false;
+    els.legStart.value=1; els.legStart.max=total; els.legEnd.value=total; els.legEnd.max=total;
+    els.legMeta.textContent = state.rawSource.length!==state.rawTarget.length
+      ? `Atenção: fonte ${state.rawSource.length} × alvo ${state.rawTarget.length}. Usando ${total}.`
+      : `${total} frases prontas.`;
+    els.legMeta.className = 'file-meta ok';
+  }
+  refreshStartGate();
+}
+function handleLegacyAudioFolder(fileList){
+  const files = Array.from(fileList||[]).filter(f => f.name.toLowerCase().endsWith('.mp3'));
+  if (!files.length){ showToast('Nenhum MP3 encontrado.'); return; }
+  clearYoutubeMedia({resetInput:true}); clearLocalVideoMedia({resetInput:true});
+  state.pendingAudioFiles = files; setMediaMode('mp3');
+  els.legAudioLabel.textContent = `✓ ${files.length} áudios`; els.legAudioBtn.classList.add('loaded');
+}
+
+/* --- Pasta do vídeo: carrega .srt + link.txt + escolhe a mídia --- */
+function fileBaseName(f){ return (f.webkitRelativePath || f.name).split('/').pop(); }
+function firstUrlFromText(text){ const m = String(text).match(/https?:\/\/\S+/); return m ? m[0] : (String(text).trim().split(/\s+/)[0] || ''); }
+
+function renderMediaPick(available, activeMode){
+  els.mediaPick._acts = {};
+  available.forEach(a => els.mediaPick._acts[a.mode] = a.activate);
+  // Com um único modo, ele já foi ativado — o seletor não precisa aparecer.
+  if (available.length < 2){ els.mediaPickWrap.hidden = true; els.mediaPick.innerHTML=''; return; }
+  els.mediaPick.innerHTML = available.map(a =>
+    `<button type="button" data-media="${a.mode}" aria-pressed="${String(a.mode===activeMode)}">${a.label}</button>`
+  ).join('');
+  els.mediaPickWrap.hidden = false;
+}
+
+async function loadVideoFolder(fileList){
+  const files = Array.from(fileList||[]);
+  if (!files.length) return;
+
+  // .srt: Fonte = *.pt.srt (mostrada); Alvo = *.<lang>.srt estrangeiro (o que se digita)
+  const srts = files.filter(f => { const n=fileBaseName(f).toLowerCase(); return n.endsWith('.srt') && !n.endsWith('_yt.srt'); });
+  const ptSrt = srts.find(f => /\.pt\.srt$/i.test(fileBaseName(f)));
+  const foreignSrt = srts.find(f => f!==ptSrt && /\.[a-z]{2}\.srt$/i.test(fileBaseName(f))) || srts.find(f => f!==ptSrt);
+  let loaded = 0;
+  if (ptSrt){ await loadLegacyFile('source', ptSrt); loaded++; }        // Fonte = português (exibida)
+  if (foreignSrt){ await loadLegacyFile('target', foreignSrt); loaded++; } // Alvo = idioma aprendido
+  const slug = (ptSrt||foreignSrt) ? fileBaseName(ptSrt||foreignSrt).replace(/(\.[a-z]{2})?\.srt$/i,'') : '';
+  const folderName = (files.find(f=>f.webkitRelativePath)?.webkitRelativePath || '').split('/')[0] || slug || 'pasta';
+
+  // mídia disponível
+  const linkFile = files.find(f => fileBaseName(f).toLowerCase()==='link.txt');
+  let ytUrl = '';
+  if (linkFile){ try { ytUrl = firstUrlFromText(await linkFile.text()); } catch(e){} }
+  const ytOk = ytUrl && extractYouTubeVideoId(ytUrl);
+  const videoFile = files.find(f => /\.(mp4|webm|mov|m4v|ogv)$/i.test(fileBaseName(f)));
+  const mp3s = files.filter(f => { const n=fileBaseName(f).toLowerCase(); return n.endsWith('.mp3') && n!==(slug+'.mp3').toLowerCase(); })
+                    .sort((a,b)=>fileBaseName(a).localeCompare(fileBaseName(b), undefined, {numeric:true}));
+
+  // override opcional via video.yaml (media: youtube | video | mp3)
+  let pref = '';
+  const yamlFile = files.find(f => fileBaseName(f).toLowerCase()==='video.yaml');
+  if (yamlFile){ try { const m=(await yamlFile.text()).match(/^\s*media\s*:\s*["']?(youtube|yt|video|localvideo|mp3|audio)/mi); if (m) pref=m[1].toLowerCase(); } catch(e){} }
+  const prefMap = { youtube:'youtube', yt:'youtube', video:'localVideo', localvideo:'localVideo', mp3:'mp3', audio:'mp3' };
+
+  // ordem-padrão: YouTube -> vídeo local -> mp3 por frase
+  const available = [];
+  if (ytOk) available.push({ mode:'youtube', label:'YouTube', activate:()=>{ els.youtubeUrl.value=ytUrl; activateYouTubeMedia(ytUrl); } });
+  if (videoFile) available.push({ mode:'localVideo', label:'Vídeo local', activate:()=>activateLocalVideoMedia(videoFile) });
+  if (mp3s.length) available.push({ mode:'mp3', label:`Áudio (${mp3s.length})`, activate:()=>handleLegacyAudioFolder(mp3s) });
+
+  let chosen = pref ? available.find(a=>a.mode===prefMap[pref]) : null;
+  if (!chosen) chosen = available[0] || null;
+  renderMediaPick(available, chosen ? chosen.mode : null);
+  if (chosen) chosen.activate();
+
+  // feedback na pasta
+  els.folderVideoBtn.classList.add('loaded');
+  els.folderVideoLabel.textContent = '✓ ' + folderName;
+  const srtBit = loaded===2 ? 'fonte + alvo' : (loaded ? 'só '+(ptSrt?'fonte':'alvo') : 'sem .srt');
+  const mediaBit = available.length ? 'mídia: '+available.map(a=>a.label).join(' / ') : 'sem mídia na pasta';
+  els.folderVideoMeta.textContent = `${srtBit} · ${mediaBit}`;
+  els.folderVideoMeta.className = 'file-meta ' + (loaded===2 ? 'ok' : 'warn');
+  if (loaded<2) showToast('Não achei os dois .srt na pasta — use "Ajustar manualmente".', 5000);
+}
+
+function refreshStartGate(){
+  if (state.appMode==='categorias') els.startBtn.disabled = !(ALL_ROWS.length && els.categorySelect.value);
+  else els.startBtn.disabled = !(state.rawSource && state.rawTarget);
+}
+
+/* ================================================================
+   CONSTRUÇÃO DA SESSÃO
+   ================================================================ */
+function diffKey(it){ return it.key; }
+
+const LS_DIFF_KEY = 'matchDifficult';
+function saveDifficult() {
+  try { localStorage.setItem(LS_DIFF_KEY, JSON.stringify(Array.from(state.difficult))); } catch {}
+}
+function loadDifficult() {
+  try {
+    const raw = localStorage.getItem(LS_DIFF_KEY);
+    if (raw) state.difficult = new Set(JSON.parse(raw));
+  } catch {}
+}
+
+function clearSessionAudioUrls(){ sessionAudioUrls.forEach(u=>URL.revokeObjectURL(u)); sessionAudioUrls=[]; state.data.forEach(it=>{ if (it.audioSrc){ delete it.audioSrc; } }); }
+
+function buildUniverse(){
+  // monta state.data (universo completo) conforme o modo do app
+  clearSessionAudioUrls();
+  state.data = [];
+  if (state.appMode==='categorias'){
+    PHRASES.forEach(p => {
+      const answers = state.lang==='en' ? p.answersEn : p.answersFr;
+      state.data.push({
+        id: p.id, originalIndex: p.id-1, num: p.num,
+        pt: p.pt, situacao: p.situacao,
+        ordem: (p.ordem!=null ? p.ordem : null),
+        answers: (answers && answers.length ? answers : ['']),
+        startTime: null, endTime: null,
+        key: `${state.category}:${p.num}`,
+      });
+    });
+  } else {
+    const total = Math.min(state.rawSource.length, state.rawTarget.length);
+    for (let i=0;i<total;i++){
+      const s=state.rawSource[i], t=state.rawTarget[i];
+      state.data.push({
+        id: i+1, originalIndex: i, num: i+1,
+        pt: (typeof s==='string'?s:s.text)||'',
+        situacao: '',
+        ordem: null,
+        answers: splitVariants((typeof t==='string'?t:t.text)||''),
+        startTime: (t&&t.start!=null)?t.start:(s&&s.start!=null?s.start:null),
+        endTime: (t&&t.end!=null)?t.end:(s&&s.end!=null?s.end:null),
+        key: `leg:${i}`,
+      });
+    }
+  }
+}
+
+function resolveAudioForData(){
+  // cria audioSrc por item (categorias: pasta da categoria; por mídia: posicional)
+  clearSessionAudioUrls();
+  if (state.appMode==='categorias'){
+    const map = catAudioFiles[state.lang] || {};
+    let any=false;
+    state.data.forEach(it => { const f=map[it.num]; if (f){ it.audioSrc=URL.createObjectURL(f); sessionAudioUrls.push(it.audioSrc); any=true; } });
+    setMediaMode(any ? 'mp3' : 'none');
+  } else if (state.media.mode==='mp3' && state.pendingAudioFiles.length){
+    const collator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+    const sorted = [...state.pendingAudioFiles].sort((a,b)=>collator.compare(a.name,b.name));
+    state.data.forEach(it => { const f=sorted[it.originalIndex]; if (f){ it.audioSrc=URL.createObjectURL(f); sessionAudioUrls.push(it.audioSrc); } });
+  }
+}
+
+/* ---- numeração ativa: # (sequencial/aleatório) ou ordem_fluxo (fluxo, só em categorias) ---- */
+function fluxoMaxM(){ let m=0; for (const p of PHRASES){ if (p.ordem!=null && p.ordem>m) m=p.ordem; } return m; }
+function rangeMax(){
+  if (state.appMode!=='categorias') return Math.min(state.rawSource?.length||0, state.rawTarget?.length||0);
+  return state.orderMode==='fluxo' ? fluxoMaxM() : PHRASES.length;
+}
+function usesFluxoNumbering(){ return state.appMode==='categorias' && state.orderMode==='fluxo'; }
+function displayNum(it){ return usesFluxoNumbering() ? (it.ordem!=null ? it.ordem : it.id) : it.id; }
+function inRange(it){
+  if (usesFluxoNumbering()) return it.ordem!=null && it.ordem>=state.start && it.ordem<=state.end;
+  return it.id>=state.start && it.id<=state.end;
+}
+
+function orderPool(pool){
+  if (state.orderMode==='fluxo'){
+    return pool.slice().sort((a,b)=>{
+      const va = a.ordem==null ? Infinity : a.ordem;
+      const vb = b.ordem==null ? Infinity : b.ordem;
+      return va!==vb ? va-vb : a.id-b.id;
+    });
+  }
+  if (state.orderMode==='aleatorio'){
+    const arr = pool.slice();
+    for (let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+    return arr;
+  }
+  return pool; // sequencial: ordem do arquivo (# crescente)
+}
+function buildSession(preserveKey=null){
+  let pool = state.data.filter(inRange);
+  if (state.appMode==='categorias' && state.studyMode==='situacao') pool = pool.filter(it => it.situacao);
+  if (state.hardMode) pool = pool.filter(it => state.difficult.has(it.key));
+  pool = orderPool(pool);
+  state.session = pool;
+  state.curIndex = 0;
+  if (preserveKey){ const i=state.session.findIndex(it=>it.key===preserveKey); if (i>=0) state.curIndex=i; }
+}
+
+/* ================================================================
+   FLUXO DE ESTUDO
+   ================================================================ */
+function startSession(){
+  if (state.appMode==='categorias'){
+    state.category = els.categorySelect.value;
+    const total = Math.max(1, rangeMax());
+    state.start = clamp(parseInt(els.catStart.value,10)||1, 1, total);
+    state.end = clamp(parseInt(els.catEnd.value,10)||total, state.start, total);
+  } else {
+    const total = Math.min(state.rawSource.length, state.rawTarget.length);
+    state.start = clamp(parseInt(els.legStart.value,10)||1, 1, total);
+    state.end = clamp(parseInt(els.legEnd.value,10)||total, state.start, total);
+  }
+  state.hardMode = false;
+  buildUniverse();
+  resolveAudioForData();
+  buildSession();
+
+  if (!state.session.length){ showToast('Nenhuma frase no intervalo selecionado.'); return; }
+
+  els.configScreen.hidden = true;
+  els.studyScreen.hidden = false;
+  els.dCatOnly.style.display = state.appMode==='categorias' ? 'grid' : 'none';
+  renderHead();
+  loadCard(0);
+}
+
+/* A sessão já vem ordenada (orderPool em buildSession); a navegação é posicional. */
+function fluxoAvailable(){ return state.data.some(it => it.ordem!=null); }
+function getNextIndex(){
+  const n = state.session.length; if (!n){ state.navWrapped=false; return -1; }
+  const nx = (state.curIndex+1)%n;
+  state.navWrapped = (nx <= state.curIndex);   // deu a volta para o início
+  return nx;
+}
+function getPrevIndex(){
+  const n = state.session.length; if (!n){ state.navWrapped=false; return -1; }
+  const pv = (state.curIndex-1+n)%n;
+  state.navWrapped = (pv >= state.curIndex);   // deu a volta para o fim
+  return pv;
+}
+
+function promptOf(it){ return (state.appMode==='categorias' && state.studyMode==='situacao') ? it.situacao : it.pt; }
+
+function loadCard(index){
+  if (index==null || index===-1){ index=getNextIndex(); if (index===-1){ showToast('Sem frases.'); return; } }
+  stopAndCleanupCurrentAudio(); pauseYoutubeVideo(); pauseLocalVideo(); state.media.clipEnded=false;
+  state.curIndex = index;
+  const it = curItem();
+
+  els.prompt.textContent = promptOf(it);
+  els.userInput.value=''; els.userInput.disabled=false;
+  els.feedback.style.display='none'; els.collation.innerHTML=''; els.original.textContent=''; els.alsoAccepted.hidden=true;
+  els.btnCheck.classList.remove('hidden'); els.btnNext.classList.add('hidden');
+  state.isChecked=false;
+  updateMeta();
+  els.userInput.focus();
+  revealUserInput(); // realinha acima do teclado mesmo se ele já estava aberto
+}
+
+function updateMeta(){
+  const it = curItem();
+  els.progressCount.textContent = `Frase ${state.curIndex+1} / ${state.session.length}`;
+  els.progressOrig.textContent = it ? (usesFluxoNumbering() ? `fluxo ${displayNum(it)}` : `original ${displayNum(it)}`) : '';
+  const pct = state.session.length ? ((state.curIndex+1)/state.session.length)*100 : 0;
+  els.progressFill.style.width = `${pct}%`;
+  els.promptTag.textContent = (state.appMode==='categorias' && state.studyMode==='situacao') ? 'EM CONTEXTO' : 'TRADUZA';
+  if (it){ const d=state.difficult.has(it.key); els.btnDiff.textContent=d?'★':'☆'; els.btnDiff.classList.toggle('diff-on',d); }
+  reflectOrderMode();
+}
+
+function checkAnswer(){
+  if (state.isChecked) return;
+  const it = curItem(); if (!it) return;
+  const userWords = tokenizeWords(els.userInput.value);
+  const best = chooseBestVariant(it.answers, userWords);
+
+  els.collation.innerHTML = renderAlignedDiff(best.ops);
+  els.original.textContent = best.chosen || it.answers[0] || '';
+  els.original.title = 'Clique: tocar/pausar mídia · Duplo clique: reiniciar';
+  if (it.answers.length > 1){
+    const others = it.answers.filter(a => a !== best.chosen);
+    els.alsoAccepted.innerHTML = others.length ? `Também aceitas: ${others.map(o=>`<b>${escapeHtml(o)}</b>`).join(' · ')}` : '';
+    els.alsoAccepted.hidden = !others.length;
+  } else els.alsoAccepted.hidden = true;
+
+  els.feedback.style.display='block';
+  els.userInput.blur(); // fecha o teclado explicitamente antes de mostrar o resultado
+  els.userInput.disabled=true;
+  els.btnCheck.classList.add('hidden'); els.btnNext.classList.remove('hidden');
+  revealStudyResult();
+  state.isChecked=true; state.ignoreEnterUntil=Date.now()+300;
+  playCurrentMedia(true, {notifyIfMissing:false});
+}
+
+function nextPhrase(){
+  const nx=getNextIndex(); if (nx===-1){ showToast('Fim.'); return; }
+  if (state.navWrapped){ if (confirm('Você completou o conjunto. Recomeçar?')) loadCard(nx); return; }
+  loadCard(nx);
+}
+function prevPhrase(){
+  const pv=getPrevIndex(); if (pv===-1){ showToast('Início.'); return; }
+  if (state.navWrapped){ if (confirm('Voltar para a última frase?')) loadCard(pv); return; }
+  loadCard(pv);
+}
+function restartCurrentPhrase(){
+  if (!curItem()) return;
+  loadCard(state.curIndex);
+}
+
+function toggleDifficult(){
+  const it=curItem(); if (!it) return;
+  if (state.difficult.has(it.key)) state.difficult.delete(it.key); else state.difficult.add(it.key);
+  saveDifficult();
+  if (state.hardMode){ // se estiver estudando só difíceis e desmarcou, rebuild
+    const key=it.key; buildSession(); if (!state.session.length){ showToast('Sem frases difíceis. Saindo do modo difícil.'); state.hardMode=false; els.dHard.classList.remove('on'); els.dHard.textContent='Estudar só os difíceis'; buildSession(key); }
+    renderHead(); loadCard(Math.min(state.curIndex, state.session.length-1));
+  } else updateMeta();
+}
+
+/* ================================================================
+   AJUSTES EM SESSÃO (drawer)
+   ================================================================ */
+function renderHead(){
+  if (state.appMode==='categorias'){
+    const meta = CATEGORIES.find(c=>c.raw===state.category);
+    els.shContext.textContent = `${state.lang==='fr'?'Francês':'Inglês'} · ${state.studyMode==='situacao'?'Situação':'Tradução'}`;
+    els.shTitle.textContent = meta ? meta.label : state.category;
+  } else {
+    els.shContext.textContent = 'Por mídia';
+    els.shTitle.textContent = state.media.mode==='youtube' ? 'YouTube' : state.media.mode==='localVideo' ? 'Vídeo local' : 'txt / srt';
+  }
+}
+
+function applyStudyMode(mode){
+  if (mode===state.studyMode) return;
+  const meta = CATEGORIES.find(c=>c.raw===state.category);
+  if (mode==='situacao' && (!meta || !meta.sitCount)){ showToast('Esta categoria não tem situações.'); return; }
+  const it=curItem(); const key=it?it.key:null;
+  state.studyMode=mode; setSeg(els.studySeg,'study',mode); setSeg(els.dStudySeg,'study',mode);
+  buildSession(key); renderHead();
+  loadCard(state.session.findIndex(x=>x.key===key) >= 0 ? state.session.findIndex(x=>x.key===key) : 0);
+}
+function applyLang(lang){
+  if (lang===state.lang || state.appMode!=='categorias') return;
+  const it=curItem(); const key=it?it.key:null;
+  state.lang=lang; setSeg(els.langSeg,'lang',lang); setSeg(els.dLangSeg,'lang',lang);
+  buildUniverse(); resolveAudioForData(); buildSession(key); renderHead();
+  loadCard(state.session.findIndex(x=>x.key===key) >= 0 ? state.session.findIndex(x=>x.key===key) : 0);
+}
+function applyCategory(raw){
+  if (raw===state.category) return;
+  state.category=raw; els.categorySelect.value=raw; els.dCategorySelect.value=raw;
+  buildPhrasesForCategory(raw);
+  // áudio era de outra categoria → limpa
+  catAudioFiles={fr:{},en:{},pt:{}};
+  state.hardMode=false; els.dHard.classList.remove('on'); els.dHard.textContent='Estudar só os difíceis';
+  const meta=CATEGORIES.find(c=>c.raw===raw); const hasSit=meta&&meta.sitCount>0;
+  if (!hasSit && state.studyMode==='situacao'){ state.studyMode='traducao'; setSeg(els.studySeg,'study','traducao'); setSeg(els.dStudySeg,'study','traducao'); }
+  buildUniverse(); resolveAudioForData();
+  if (state.orderMode==='fluxo' && !fluxoAvailable()) state.orderMode='sequencial';
+  refreshOrderAvailability();
+  resetRangeFull(); syncDrawerRange();
+  buildSession(); renderHead(); loadCard(0);
+  showToast(meta ? `Categoria: ${meta.label}` : 'Categoria trocada.');
+}
+function applyRange(){
+  const total = Math.max(1, rangeMax());
+  state.start = clamp(parseInt(els.dStart.value,10)||1, 1, total);
+  state.end = clamp(parseInt(els.dEnd.value,10)||total, state.start, total);
+  els.dStart.value=state.start; els.dEnd.value=state.end;
+  buildSession(); loadCard(0);
+  showToast(`Intervalo ${state.start}–${state.end}.`);
+}
+const ORDER_LABELS = { sequencial:'Ordem sequencial (#).', fluxo:'Ordem do fluxo (ordem_fluxo).', aleatorio:'Ordem aleatória.' };
+/* mantém os três controles (config, drawer, botão do cabeçalho) em sincronia */
+function reflectOrderMode(){
+  if (els.orderSeg)  setSeg(els.orderSeg,'order',state.orderMode);
+  if (els.dOrderSeg) setSeg(els.dOrderSeg,'order',state.orderMode);
+  els.btnRandom.classList.toggle('on', state.orderMode==='aleatorio');
+  els.btnRandom.classList.toggle('order-fluxo', state.orderMode==='fluxo');
+  els.btnRandom.title = state.orderMode==='aleatorio' ? 'Ordem: aleatória'
+                      : state.orderMode==='fluxo' ? 'Ordem: fluxo (ordem_fluxo)'
+                      : 'Ordem: sequencial (#)';
+}
+/* dica e sincronização do intervalo conforme a numeração ativa */
+function rangeHintText(){
+  if (state.appMode!=='categorias') return '';
+  return state.orderMode==='fluxo'
+    ? `Intervalo pela ordem_fluxo (1–${Math.max(1,fluxoMaxM())}).`
+    : `Intervalo pelo # do arquivo (1–${PHRASES.length}).`;
+}
+function syncConfigRangeFull(){
+  const total=Math.max(1,rangeMax());
+  els.catStart.value=1; els.catStart.max=total;
+  els.catEnd.value=total; els.catEnd.max=total;
+  if (els.rangeHint) els.rangeHint.textContent=rangeHintText();
+}
+function syncDrawerRange(){
+  const total=Math.max(1,rangeMax());
+  els.dStart.value=state.start; els.dEnd.value=state.end; els.dStart.max=total; els.dEnd.max=total;
+  if (els.dRangeHint) els.dRangeHint.textContent=rangeHintText();
+}
+function resetRangeFull(){ state.start=1; state.end=Math.max(1,rangeMax()); }
+/* habilita/desabilita "fluxo" conforme a seleção atual tem ordem_fluxo */
+function refreshOrderAvailability(){
+  const meta = (state.appMode==='categorias') ? (CATEGORIES.find(c=>c.raw===(els.categorySelect.value||state.category))) : null;
+  const hasFlux = !!(meta && meta.fluxCount>0);
+  [els.orderSeg, els.dOrderSeg].forEach(seg => { const b=seg&&seg.querySelector('[data-order="fluxo"]'); if (b) b.disabled = !hasFlux; });
+  if (!hasFlux && state.orderMode==='fluxo') state.orderMode='sequencial';
+  if (els.orderHint) els.orderHint.textContent = meta ? (hasFlux ? `Fluxo disponível (${meta.fluxCount}/${meta.count}).` : 'Sem coluna ordem_fluxo nesta categoria.') : '';
+  reflectOrderMode();
+}
+/* escolha antes da sessão (tela de configuração): registra o modo e renumera o intervalo */
+function pickOrderMode(mode){
+  if (mode==='fluxo'){ const meta=CATEGORIES.find(c=>c.raw===(els.categorySelect.value||state.category)); if (!(meta&&meta.fluxCount>0)){ showToast('Esta categoria não tem ordem_fluxo.'); return; } }
+  state.orderMode=mode; reflectOrderMode();
+  syncConfigRangeFull();
+}
+/* troca durante a sessão (drawer ou botão): renumera o intervalo, reordena e recomeça pela 1ª */
+function applyOrderMode(mode){
+  if (mode===state.orderMode) return;
+  if (mode==='fluxo' && !fluxoAvailable()){ showToast('Esta seleção não tem ordem de fluxo.'); return; }
+  state.orderMode=mode; reflectOrderMode();
+  resetRangeFull(); syncDrawerRange();
+  buildSession(); renderHead(); loadCard(0);
+  showToast(ORDER_LABELS[mode]);
+}
+/* botão do cabeçalho: cicla entre os modos disponíveis */
+function cycleOrderMode(){
+  const cyc = fluxoAvailable() ? ['sequencial','fluxo','aleatorio'] : ['sequencial','aleatorio'];
+  const i = cyc.indexOf(state.orderMode);
+  applyOrderMode(cyc[(i+1)%cyc.length]);
+}
+function toggleHardMode(){
+  const any = state.data.some(it => state.difficult.has(it.key));
+  if (!state.hardMode && !any){ showToast('Marque frases como difíceis primeiro.'); return; }
+  state.hardMode=!state.hardMode;
+  els.dHard.classList.toggle('on', state.hardMode);
+  els.dHard.textContent = state.hardMode ? 'Voltar ao intervalo' : 'Estudar só os difíceis';
+  buildSession(); if (!state.session.length){ state.hardMode=false; els.dHard.classList.remove('on'); els.dHard.textContent='Estudar só os difíceis'; buildSession(); }
+  renderHead(); loadCard(0);
+}
+function newSession(){
+  els.userInput.blur();
+  pauseCurrentMedia(); clearYoutubeMedia({resetInput:true}); clearLocalVideoMedia({resetInput:true}); clearMp3Media({resetInput:true});
+  clearSessionAudioUrls();
+  closeDrawer();
+  els.studyScreen.hidden=true; els.configScreen.hidden=false;
+  refreshStartGate();
+}
+
+/* ================================================================
+   DRAWER / MODAL
+   ================================================================ */
+function openDrawer(){
+  syncDrawerRange();
+  setSeg(els.dStudySeg,'study',state.studyMode); setSeg(els.dLangSeg,'lang',state.lang);
+  { const b=els.dOrderSeg.querySelector('[data-order="fluxo"]'); if (b) b.disabled = !fluxoAvailable(); }
+  setSeg(els.dOrderSeg,'order',state.orderMode);
+  els.dCategorySelect.value = state.category;
+  els.dHard.classList.toggle('on', state.hardMode);
+  els.dHard.textContent = state.hardMode ? 'Voltar ao intervalo' : 'Estudar só os difíceis';
+  document.body.classList.add('drawer-open'); els.btnSettings.setAttribute('aria-expanded','true');
+}
+function closeDrawer(){ document.body.classList.remove('drawer-open'); els.btnSettings.setAttribute('aria-expanded','false'); }
+function openHelp(){ els.helpModal.hidden=false; document.body.classList.add('modal-open'); els.helpClose.focus(); }
+function closeHelp(){ els.helpModal.hidden=true; document.body.classList.remove('modal-open'); }
+
+/* ================================================================
+   EVENTOS
+   ================================================================ */
+function bindEvents(){
+  // tela inicial
+  els.modePick.addEventListener('click', e => { const b=e.target.closest('button'); if (b) setAppMode(b.dataset.app); });
+  els.csvInput.addEventListener('change', e => loadCSVFile(e.target.files[0]));
+  els.categorySelect.addEventListener('change', onCategoryChange);
+  els.langSeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b){ state.lang=b.dataset.lang; setSeg(els.langSeg,'lang',state.lang); } });
+  els.studySeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b && !b.disabled){ state.studyMode=b.dataset.study; setSeg(els.studySeg,'study',state.studyMode); } });
+  els.orderSeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b && !b.disabled) pickOrderMode(b.dataset.order); });
+  els.catAll.addEventListener('click', () => { const total=Math.max(1,rangeMax()); els.catStart.value=1; els.catEnd.value=total; });
+  els.catAudioInput.addEventListener('change', e => loadCatAudioFolder(e.target.files));
+
+  els.fileSource.addEventListener('change', e => loadLegacyFile('source', e.target.files[0]));
+  els.fileTarget.addEventListener('change', e => loadLegacyFile('target', e.target.files[0]));
+  els.folderAudio.addEventListener('change', e => handleLegacyAudioFolder(e.target.files));
+  els.btnYoutubeLoad.addEventListener('click', () => { const u=els.youtubeUrl.value.trim(); if (u) activateYouTubeMedia(u); });
+  els.youtubeUrl.addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); const u=els.youtubeUrl.value.trim(); if (u) activateYouTubeMedia(u); } });
+  els.fileVideo.addEventListener('change', e => activateLocalVideoMedia(e.target.files[0]));
+  els.folderVideo.addEventListener('change', e => loadVideoFolder(e.target.files));
+  els.mediaPick.addEventListener('click', e => {
+    const b = e.target.closest('button[data-media]'); if (!b) return;
+    const act = els.mediaPick._acts && els.mediaPick._acts[b.dataset.media];
+    if (act) act();
+    els.mediaPick.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+  });
+  els.legAll.addEventListener('click', () => { const total=Math.min(state.rawSource.length,state.rawTarget.length); els.legStart.value=1; els.legEnd.value=total; });
+  els.startBtn.addEventListener('click', startSession);
+
+  // estudo
+  els.btnCheck.addEventListener('click', checkAnswer);
+  els.btnNext.addEventListener('click', nextPhrase);
+  els.btnPrev.addEventListener('click', prevPhrase);
+  els.btnRestart.addEventListener('click', restartCurrentPhrase);
+  els.btnRandom.addEventListener('click', cycleOrderMode);
+  els.btnDiff.addEventListener('click', toggleDifficult);
+  els.btnHelp.addEventListener('click', openHelp);
+  els.helpClose.addEventListener('click', closeHelp);
+  els.btnSettings.addEventListener('click', () => document.body.classList.contains('drawer-open') ? closeDrawer() : openDrawer());
+  els.drawerClose.addEventListener('click', closeDrawer);
+  els.scrim.addEventListener('click', () => { closeDrawer(); closeHelp(); });
+
+  els.original.addEventListener('click', () => toggleCurrentMedia());
+  els.original.addEventListener('dblclick', () => restartCurrentMedia());
+
+  // drawer
+  els.dStudySeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b) applyStudyMode(b.dataset.study); });
+  els.dLangSeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b) applyLang(b.dataset.lang); });
+  els.dOrderSeg.addEventListener('click', e => { const b=e.target.closest('button'); if (b && !b.disabled) applyOrderMode(b.dataset.order); });
+  els.dCategorySelect.addEventListener('change', e => applyCategory(e.target.value));
+  els.dApply.addEventListener('click', applyRange);
+  els.dHard.addEventListener('click', toggleHardMode);
+  els.dClearDiff.addEventListener('click', () => { state.difficult.clear(); saveDifficult(); if (state.hardMode) toggleHardMode(); else updateMeta(); showToast('Marcações de difíceis limpas.'); });
+  els.dNew.addEventListener('click', newSession);
+
+  els.btnYoutubeClear.addEventListener('click', () => clearYoutubeMedia({resetInput:true}));
+  els.btnLocalVideoClear.addEventListener('click', () => clearLocalVideoMedia({resetInput:true}));
+
+  // input: Enter verifica
+  els.userInput.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); if (!state.isChecked) checkAnswer(); } });
+
+  // atalhos globais
+  document.addEventListener('keydown', e => {
+    if (!els.helpModal.hidden && e.key==='Escape'){ closeHelp(); return; }
+    if (document.body.classList.contains('drawer-open') && e.key==='Escape'){ closeDrawer(); return; }
+    if (els.studyScreen.hidden) return;
+    const typing = ['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName);
+    const mod = e.altKey||e.ctrlKey||e.metaKey||e.shiftKey;
+
+    if (!typing && !mod && e.code==='KeyI'){ e.preventDefault(); if (!e.repeat) restartCurrentPhrase(); return; }
+    if (!typing && state.isChecked && !mod){
+      if (e.code==='KeyP'){ e.preventDefault(); if (!e.repeat) toggleCurrentMedia(); return; }
+      if (e.code==='KeyR'){ e.preventDefault(); if (!e.repeat) restartCurrentMedia(); return; }
+      if (e.code==='KeyA'){ e.preventDefault(); if (!e.repeat) prevPhrase(); return; }
+    }
+    if (!typing && !mod && e.code==='KeyD'){ e.preventDefault(); if (!e.repeat) toggleDifficult(); return; }
+    if (!typing && state.isChecked && e.key==='Enter'){ e.preventDefault(); if (e.repeat) return; if (Date.now()<state.ignoreEnterUntil) return; nextPhrase(); }
+  });
+}
+
+/* ================================================================
+   TECLADO VIRTUAL (iOS/Android)
+   O visual viewport informa a área visível acima do teclado. Seu offset
+   representa o pan do navegador, não uma redução da altura do teclado.
+   Aguarda a acomodação do iOS e revela somente o que estiver encoberto.
+   ================================================================ */
+function setupKeyboardInset(){
+  const vv = window.visualViewport;
+  if (!vv || !matchMedia('(any-pointer: coarse)').matches) return;
+  const GAP = 16;
+  // A barra flutuante do Safari (endereço + anterior/próximo/concluir)
+  // pode sobrepor o visual viewport. Não há API para medir essa barra:
+  // reservamos uma folga conservadora só nesse navegador, com teclado aberto.
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const safari = ios && /Version\/.*Safari\//.test(navigator.userAgent) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
+  const SAFARI_ACCESSORY_INSET = 96;
+  let pending = 0, retries = [], target = null, revealUntil = 0;
+  let userScrolling = false, hasInset = false;
+  let safariRevealPending = false, safariInset = 0;
+  const clearRetries = () => { retries.forEach(clearTimeout); retries = []; };
+  const update = () => {
+    pending = 0;
+    // Não confundir zoom manual com abertura do teclado, nem disputar seu pan.
+    if (Math.abs(vv.scale - 1) > .05) return;
+    const focused = document.activeElement === els.userInput;
+    const obscured = Math.max(0, Math.max(document.documentElement.clientHeight, window.innerHeight) - vv.height);
+    const accessoryInset = safari && obscured > 100 ? SAFARI_ACCESSORY_INSET : 0;
+    // Mantém a reserva durante o fechamento; removê-la no blur provoca saltos.
+    let reserve = !els.studyScreen.hidden && (focused || target === 'result' || hasInset) && obscured > 100 ? obscured + GAP + accessoryInset : 0;
+    // Não contrair o rodapé a cada mudança da barra do Safari: a contração
+    // pode limitar scrollY, mover a barra de novo e realimentar o ajuste.
+    if (safari) {
+      safariInset = reserve ? Math.max(safariInset, reserve) : 0;
+      reserve = safariInset;
+    }
+    hasInset = reserve > 0;
+    els.studyScreen.style.setProperty('--keyboard-space', reserve + 'px');
+    if (els.studyScreen.hidden || document.body.classList.contains('drawer-open') || document.body.classList.contains('modal-open')) return;
+    if (!target || Date.now() > revealUntil || (target === 'input' && !focused)) return;
+    if (safari) {
+      if (!safariRevealPending) return;
+      // As medidas do teclado podem chegar depois do foco. Espera a abertura,
+      // mas ainda permite foco com teclado físico na última leitura.
+      if (target === 'input' && obscured <= 100 && Date.now() < revealUntil - 400) return;
+      // Consome ANTES de rolar. Os resize/scroll produzidos por esta rolagem
+      // nunca autorizam uma segunda correção na direção oposta.
+      safariRevealPending = false;
+      clearRetries();
+    }
+
+    const top = vv.offsetTop + GAP;
+    const bottom = vv.offsetTop + vv.height - GAP - accessoryInset;
+    const available = bottom - top;
+    const input = els.userInput.getBoundingClientRect();
+    const prompt = els.prompt.getBoundingClientRect();
+    const controls = (target === 'input' ? els.btnCheck : els.btnNext).getBoundingClientRect();
+    let start = prompt.top, end = controls.bottom;
+    if (end - start > available) {
+      // Frases longas: prioriza a escrita; a frase continua acessível por rolagem.
+      start = target === 'input' ? input.top : els.feedback.getBoundingClientRect().top;
+      if (end - start > available) end = target === 'input' ? Math.min(input.bottom, start + available) : start + available;
+    }
+    const delta = start < top ? start - top : end > bottom ? end - bottom : 0;
+    if (Math.abs(delta) > 2) window.scrollBy({ top: delta, behavior: 'instant' });
+  };
+  const schedule = () => { clearTimeout(pending); pending = setTimeout(update, safari ? 450 : 100); };
+  const requestReveal = kind => {
+    clearRetries();
+    userScrolling = false;
+    target = kind;
+    safariRevealPending = safari;
+    revealUntil = Date.now() + 1600;
+    schedule();
+    // Alguns WebViews atualizam as medidas depois do evento de foco/resize.
+    // Safari: aguarda silêncio nos eventos, com prazo máximo. Uma única
+    // correção; Chrome mantém as leituras que já funcionavam no aparelho.
+    retries = safari
+      ? [setTimeout(() => { clearTimeout(pending); update(); }, 1200)]
+      : [350, 750, 1200].map(delay => setTimeout(schedule, delay));
+  };
+  revealUserInput = () => requestReveal('input');
+  revealStudyResult = () => requestReveal('result');
+  vv.addEventListener('resize', () => {
+    if (!safari && !userScrolling && document.activeElement === els.userInput) {
+      target = 'input';
+      revealUntil = Date.now() + 1600;
+    }
+    schedule();
+  });
+  vv.addEventListener('scroll', schedule); // pan do iOS pode ocorrer sem resize
+  window.addEventListener('resize', schedule);
+  window.addEventListener('pageshow', schedule);
+  window.addEventListener('orientationchange', () => {
+    if (safari) {
+      safariInset = 0;
+      if (document.activeElement === els.userInput) requestReveal('input');
+      else schedule();
+    }
+  });
+  els.userInput.addEventListener('focus', revealUserInput);
+  els.userInput.addEventListener('blur', () => { target = null; safariRevealPending = false; clearRetries(); schedule(); });
+  // Uma rolagem deliberada do usuário encerra o reposicionamento automático.
+  const cancelReveal = () => { userScrolling = true; safariRevealPending = false; revealUntil = 0; clearRetries(); };
+  window.addEventListener('touchmove', cancelReveal, { passive: true });
+  window.addEventListener('wheel', cancelReveal, { passive: true });
+}
+
+setAppMode('categorias');
+bindEvents();
+setupKeyboardInset();
+loadDifficult();
+reflectOrderMode();
+</script>
+</body>
+</html>
