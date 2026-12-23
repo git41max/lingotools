@@ -13,13 +13,16 @@
    - Fontes do Google (cross-origin): cache-first em runtime, para
      que fiquem disponíveis offline depois da primeira visita online.
 
-   Para publicar uma versão nova do app: basta subir o index.html
-   atualizado e trocar o número em CACHE_VERSION abaixo. O SW limpa
-   os caches antigos automaticamente ao ativar.
+   Para publicar uma versão nova do app: rode o publicar.py da pasta
+   lingotools. Ele troca o valor de VERSION, na cópia publicada, por um
+   código tirado do conteúdo dos arquivos; aqui não há nada a mudar.
+   O SW limpa os caches antigos automaticamente ao ativar.
    ================================================================ */
 
-const CACHE_VERSION = 'estacao-v10';
-const RUNTIME_CACHE = 'estacao-runtime-v10';
+const CACHE_PREFIX = 'estacao-';
+const VERSION = '4e80ad375b';
+const CACHE_VERSION = CACHE_PREFIX + VERSION;
+const RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
 
 // Caminhos RELATIVOS ao escopo (funciona em user.github.io/repo/).
 const PRECACHE_URLS = [
@@ -39,12 +42,14 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// Os outros apps do lingotools (match, contexto, cards) ficam no mesmo domínio
+// e dividem este armazenamento: só apagamos os caches que são deste app.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CACHE_VERSION && k !== RUNTIME_CACHE)
+          .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_VERSION && k !== RUNTIME_CACHE)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
