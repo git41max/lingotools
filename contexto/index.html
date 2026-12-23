@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1116">
+<title>Contexto · tradução de vídeos</title>
+<!-- As fontes são opcionais: carregam sem bloquear a página e, offline, valem as do sistema. -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Schibsted+Grotesk:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap">
+<style>
+  /* Mesma paleta do match.html */
+  :root {
+    color-scheme: dark;
+    --ink: #0F1116; --ink-2: #14161D; --panel: #181B23; --panel-2: #1F232D;
+    --paper: #ECE7DD; --paper-dim: #9AA0AE; --faint: #7C8494;
+    --line: rgba(236,231,221,.09); --line-2: rgba(236,231,221,.16);
+    --brand: #8E86F0; --brand-soft: rgba(142,134,240,.16);
+    --ok: #74C69D; --mark: #E3B341; --mark-soft: rgba(227,179,65,.2);
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+    --mono: 'Spline Sans Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { font-family: var(--sans); background: var(--ink); color: var(--paper); line-height: 1.5; -webkit-tap-highlight-color: transparent; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  .btn { border: 1px solid var(--line-2); border-radius: 11px; background: var(--panel); padding: 11px 14px; font-weight: 500; }
+  .btn:hover:not(:disabled) { border-color: var(--brand); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #0c0a18; font-weight: 600; }
+  .btn.danger { color: #EC6A6A; }
+  .btn.danger:hover:not(:disabled) { border-color: #EC6A6A; }
+  .icon { width: 42px; height: 42px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 11px; background: var(--panel); }
+  .icon:hover { border-color: var(--brand); }
+  .on-mark { color: var(--mark) !important; border-color: var(--mark) !important; }
+
+  /* ---------- tela inicial ---------- */
+  #setup { width: min(600px, 100% - 32px); margin: 0 auto; padding: clamp(28px, 7vw, 64px) 0 60px; display: grid; gap: 22px; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(2.4rem, 9vw, 3.4rem); line-height: 1; letter-spacing: -.02em; margin-bottom: 10px; }
+  .dim { color: var(--paper-dim); }
+  .small { font-size: .86rem; }
+  .file { position: relative; display: block; text-align: center; overflow: hidden; }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+  .file:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .file.big { padding: 18px; font-weight: 600; font-size: 1.05rem; }
+  .file.link { border: 0; background: none; color: var(--paper-dim); text-decoration: underline; text-underline-offset: 3px; padding: 6px; font-size: .86rem; }
+  #video-setup { display: grid; gap: 20px; }
+  #v-title { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .field > .lbl { display: block; font-size: .86rem; color: var(--paper-dim); margin-bottom: 7px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--ink-2); border: 1px solid var(--line-2); border-radius: 11px; padding: 4px; }
+  .seg button { border-radius: 8px; padding: 10px 6px; font-weight: 600; font-size: .92rem; color: var(--paper-dim); }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #0c0a18; }
+  .range { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 10px; align-items: center; }
+  input[type=number] { width: 100%; background: var(--ink-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 11px; font-size: 16px; }
+  .check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--brand); }
+  .notice { border: 1px solid var(--mark); border-radius: 11px; padding: 13px 15px; display: grid; gap: 10px; justify-items: start; font-size: .92rem; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .row-btns .btn { font-size: .88rem; padding: 9px 13px; }
+  .warn { color: var(--mark); }
+
+  /* ---------- estudo: cabeçalho e barra fixos, só a lista rola ---------- */
+  #study { height: 100vh; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .head { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--line); }
+  .head .t { min-width: 0; flex: 1; }
+  .head strong { display: block; font-family: var(--serif); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #count { font-family: var(--mono); font-size: .76rem; color: var(--paper-dim); }
+  .body { display: flex; flex-direction: column; min-height: 0; }
+  #media { flex: none; background: #000; display: flex; justify-content: center; }
+  .shell { position: relative; aspect-ratio: 16/9; width: min(100%, 34vh * 16 / 9); }
+  .shell iframe, .shell video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #list { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; position: relative; padding: 16px 12px 45vh; -webkit-overflow-scrolling: touch; }
+
+  .row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 76px; gap: 4px 14px; align-items: start; max-width: 1060px; margin: 0 auto; padding: 7px 8px; border-radius: 12px; border: 1px solid transparent; }
+  .row.sent-end { margin-bottom: 14px; }   /* o respiro marca o fim de cada frase completa */
+  .row .num { font-family: var(--mono); font-size: .76rem; color: var(--faint); padding: 5px 0; text-align: right; }
+  .row .num:hover:not(:disabled) { color: var(--brand); }
+  .row .num:disabled { opacity: 1; }
+  .row .pt, .row .en { font-size: 1.04rem; overflow-wrap: anywhere; }
+  .row.future .pt, .row.aside .pt, .row.aside .en { color: var(--paper-dim); }
+  .row.cur { background: var(--panel); border-color: var(--brand); padding-top: 13px; padding-bottom: 13px; }
+  .row.cur .pt, .row.cur .en { font-family: var(--serif); font-weight: 500; font-size: 1.28rem; line-height: 1.35; }
+  .row.cur .num { color: var(--brand); }
+  .row.cur .en, .row.playing .en, .row.playing .play { color: var(--brand); }   /* separa os dois idiomas na frase atual */
+  .veil { display: block; height: 1px; margin-top: .8em; background: var(--line-2); max-width: 9em; }
+  .reveal { width: 100%; text-align: left; border: 1px dashed var(--line-2); border-radius: 9px; padding: 5px 12px; color: var(--paper-dim); font-family: var(--sans); font-size: .95rem; }
+  .reveal:hover { border-color: var(--brand); color: var(--paper); }
+  .acts { display: flex; justify-content: flex-end; gap: 2px; }
+  .acts button { width: 36px; height: 32px; color: var(--faint); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+  .acts button:hover { color: var(--paper); background: var(--panel-2); }
+  .acts .star[aria-pressed="true"] { color: var(--mark); }
+  .gap { text-align: center; color: var(--faint); padding: 8px 0 20px; }
+
+  .w { cursor: pointer; border-radius: 4px; }
+  @media (hover: hover) { .w:hover { background: var(--panel-2); } }
+  .w.anchor { outline: 2px solid var(--mark); outline-offset: 1px; }
+  mark { background: var(--mark-soft); color: inherit; border-bottom: 2px solid var(--mark); border-radius: 4px 4px 0 0; padding: 1px 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+  .bar { display: flex; justify-content: center; gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ink-2); }
+  .bar .icon, .bar .btn { height: 48px; }
+  .bar .icon { width: 52px; }
+  .bar .btn { flex: 0 1 300px; }
+  .bar svg, .icon svg { display: block; }
+
+  @media (min-width: 1000px) {
+    .has-video .body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 32vw, 520px); }
+    .has-video #media { order: 2; background: none; align-items: flex-start; padding: 16px 16px 16px 0; }
+    .has-video .shell { width: 100%; }
+  }
+  @media (max-width: 680px) {
+    #list { padding-left: 6px; padding-right: 6px; }
+    .row { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 10px; padding-left: 4px; padding-right: 4px; }
+    .row .num { grid-row: 1; } .row .pt { grid-column: 2; grid-row: 1; } .row .en { grid-column: 2 / -1; grid-row: 2; }
+    .row .acts { grid-column: 3; grid-row: 1; }
+    .row.future:not(.cur) .en { display: none; }
+    .row.past .en, .row.aside .en { color: var(--paper); } .row.past .pt { color: var(--paper-dim); }
+    .bar .btn { flex: 1; }
+  }
+
+  dialog { margin: auto; width: min(500px, 100% - 32px); max-height: 86dvh; overflow-y: auto; background: var(--ink-2); color: var(--paper); border: 1px solid var(--line-2); border-radius: 16px; padding: 24px; }
+  dialog::backdrop { background: rgba(6,7,10,.7); }
+  dialog h2 { font-family: var(--serif); font-weight: 600; margin-bottom: 10px; }
+  dialog p { color: var(--paper-dim); margin-bottom: 12px; }
+  dialog .row-btns { margin-top: 18px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: .9rem; color: var(--paper-dim); margin: 14px 0 4px; align-items: center; }
+  kbd { font-family: var(--mono); font-size: .76rem; border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 7px; background: var(--panel); color: var(--paper); }
+
+  #toast { position: fixed; z-index: 10; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--panel-2); border: 1px solid var(--line-2); padding: 10px 16px; border-radius: 14px; font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main id="setup">
+  <header>
+    <h1>Contexto</h1>
+    <p class="dim">Traduza o vídeo frase a frase, vendo o que vem antes e depois.</p>
+  </header>
+
+  <div>
+    <label class="btn file big"><span id="folder-label">Escolher a pasta do vídeo</span>
+      <input type="file" id="in-folder" webkitdirectory multiple aria-label="Escolher a pasta do vídeo"></label>
+    <label class="btn file link">ou escolher os arquivos um a um
+      <input type="file" id="in-files" multiple aria-label="Escolher os arquivos um a um"></label>
+    <p id="load-msg" class="small warn" role="status"></p>
+  </div>
+
+  <section id="video-setup" hidden>
+    <div>
+      <p id="v-title"></p>
+      <p id="v-info" class="small dim"></p>
+    </div>
+
+    <div class="notice" id="file-marks" hidden>
+      <span id="file-marks-text"></span>
+      <button class="btn" id="use-file-marks">Usar as do arquivo</button>
+    </div>
+
+    <div class="field"><span class="lbl">Mídia</span><div class="seg" id="seg-media" role="group" aria-label="Mídia"></div></div>
+    <div class="field"><span class="lbl">Frases</span>
+      <div class="seg" id="seg-set" role="group" aria-label="Frases">
+        <button data-set="next" id="set-next">Continuar</button><button data-set="redo" id="set-redo">Refazer</button><button data-set="hard" id="set-hard">Difíceis</button>
+      </div>
+      <p id="set-hint" class="small dim" style="margin-top:8px"></p></div>
+    <div class="field" id="range-field"><span class="lbl">Da frase … até a frase …</span>
+      <div class="range"><input type="number" id="r-from" min="1" inputmode="numeric" aria-label="Primeira frase"><span class="dim">até</span>
+        <input type="number" id="r-to" min="1" inputmode="numeric" aria-label="Última frase"><button class="btn" id="r-reset">Do início</button></div></div>
+    <label class="check" id="auto-field"><input type="checkbox" id="autoplay"> Tocar o trecho ao revelar a frase</label>
+    <button class="btn primary file big" id="start">Começar</button>
+
+    <div class="field"><span class="lbl">Progresso, difíceis e destaques, salvos neste navegador</span>
+      <div class="row-btns">
+        <button class="btn" id="export">Exportar arquivo</button>
+        <label class="btn file">Importar arquivo<input type="file" id="in-marks" accept=".json,application/json" aria-label="Importar marcações"></label>
+        <button class="btn danger" id="reset-video">Zerar este vídeo</button>
+      </div></div>
+  </section>
+</main>
+
+<main id="study" hidden>
+  <header class="head">
+    <button class="icon" id="exit" aria-label="Voltar ao início"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
+    <div class="t"><strong id="s-title"></strong><span id="count"></span></div>
+    <button class="icon" id="help" aria-label="Ajuda">?</button>
+  </header>
+  <div class="body">
+    <div id="media" hidden><div class="shell" id="shell"></div></div>
+    <div id="list"></div>
+  </div>
+  <nav class="bar" aria-label="Controles">
+    <button class="icon" id="prev" aria-label="Frase anterior"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4l-6 6 6 6"/></svg></button>
+    <button class="icon" id="listen" aria-label="Ouvir ou pausar"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2.5v13l11-6.5z"/></svg></button>
+    <button class="btn primary" id="main">Revelar</button>
+    <button class="icon" id="star" aria-label="Marcar como difícil" aria-pressed="false">☆</button>
+  </nav>
+</main>
+
+<dialog id="dlg-help">
+  <h2>Como usar</h2>
+  <p>Leia a frase em português, diga a tradução em voz alta ou mentalmente e revele o original.</p>
+  <p><b>Destacar:</b> em uma frase revelada, toque na primeira e na última palavra da expressão. Para uma palavra só, toque nela duas vezes. Toque em um destaque para removê-lo.</p>
+  <p><b>Difíceis:</b> marque com ☆ e estude só elas depois, sempre com as frases vizinhas à vista.</p>
+  <p><b>Voltar a uma frase:</b> toque no número dela. As seguintes ficam ocultas de novo, e seu progresso não se perde.</p>
+  <p><b>Refazer:</b> na tela inicial, escolha o trecho. A revisão guarda a própria posição, separada do progresso.</p>
+  <div class="keys">
+    <span><kbd>Enter</kbd> <kbd>Espaço</kbd></span><span>revelar / próxima</span>
+    <span><kbd>→</kbd></span><span>próxima</span>
+    <span><kbd>←</kbd> <kbd>A</kbd></span><span>anterior</span>
+    <span><kbd>P</kbd></span><span>tocar / pausar</span>
+    <span><kbd>R</kbd></span><span>tocar do início do trecho</span>
+    <span><kbd>D</kbd></span><span>marcar como difícil</span>
+    <span><kbd>Esc</kbd></span><span>cancelar o destaque iniciado</span>
+  </div>
+  <div class="row-btns"><button class="btn primary" data-close>Fechar</button></div>
+</dialog>
+
+<dialog id="dlg-done">
+  <h2>Fim da sessão</h2>
+  <p id="done-text"></p>
+  <div class="row-btns"><button class="btn primary" id="done-hard">Estudar as difíceis</button><button class="btn" id="done-home">Voltar ao início</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg, ms = 3000) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms); }
+
+const LS = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+const PREFS = 'contexto:prefs', STORE = slug => 'contexto:v1:' + slug;
+const LEAD_IN = 0.2, TAIL_OUT = 0.1, CLIP_EPSILON = 0.08;   // folgas do trecho, iguais às do match.html
+const NEIGHBOURS = 3;                                       // vizinhas exibidas ao redor das frases da sessão
+
+let V = null;      // vídeo: { slug, lang, items:[{pt,en,words,start,end,sentEnd}], media:{youtube,video,audio}, fileMarks }
+let marks = {};    // índice -> { d: true, h: [[primeira, última palavra], ...] }
+let pos = 0;       // progresso: próxima frase a estudar (= total de frases quando o vídeo foi concluído)
+let redo = null;   // revisão interrompida: { from, to, at } (índices); não mexe no progresso
+let S = null;      // sessão: { set, members:[índices], k, open, seen }
+let anchor = null; // destaque iniciado: { i, w }
+let mode = 'none', studySet = 'next';   // next = continuar, redo = refazer, hard = só difíceis
+
+/* ================================================================
+   LEGENDAS E PASTA
+   ================================================================ */
+function srtTime(ts) { const m = ts.trim().match(/^(\d+):(\d{2}):(\d{2})[,.](\d{3})/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000 : null; }
+function parseSRT(text) {
+  return text.replace(/^\uFEFF/, '').trim().replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n'), t = lines.findIndex(l => l.includes('-->'));
+    if (t < 0) return null;
+    const [a, b] = lines[t].split('-->');
+    const txt = lines.slice(t + 1).join(' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    return txt ? { text: txt, start: srtTime(a), end: srtTime(b) } : null;
+  }).filter(Boolean);
+}
+const baseName = f => (f.webkitRelativePath || f.name).split('/').pop();
+function youtubeId(url) {
+  try {
+    const u = new URL(url), host = u.hostname.replace(/^(www|m)\./, ''), p = u.pathname.split('/').filter(Boolean);
+    if (host === 'youtu.be') return p[0] || null;
+    if (host.endsWith('youtube.com')) return u.pathname === '/watch' ? u.searchParams.get('v') : ['embed', 'shorts', 'live'].includes(p[0]) ? p[1] || null : null;
+  } catch (e) {}
+  return null;
+}
+
+async function loadFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const fail = msg => { $('load-msg').textContent = msg; $('video-setup').hidden = true; V = null; };
+  $('load-msg').textContent = '';
+
+  const srts = files.filter(f => /\.[a-z]{2}\.srt$/i.test(baseName(f)));
+  const pts = srts.filter(f => /\.pt\.srt$/i.test(baseName(f)));
+  if (!pts.length) return fail('Não encontrei a legenda em português (.pt.srt).');
+  if (new Set(pts.map(baseName)).size > 1) return fail('Há mais de um vídeo nessa seleção. Escolha a pasta de um só.');
+  const slug = baseName(pts[0]).replace(/\.pt\.srt$/i, '');
+  const src = srts.find(f => !pts.includes(f) && baseName(f).toLowerCase().startsWith(slug.toLowerCase() + '.'));
+  if (!src) return fail('Não encontrei a legenda no idioma de origem (.en.srt ou .fr.srt).');
+
+  const pt = parseSRT(await pts[0].text()), en = parseSRT(await src.text());
+  const n = Math.min(pt.length, en.length);
+  if (!n) return fail('As legendas estão vazias ou em formato inesperado.');
+  const items = [];
+  for (let i = 0; i < n; i++) items.push({
+    pt: pt[i].text, en: en[i].text, words: en[i].text.split(' '),
+    start: en[i].start, end: en[i].end, sentEnd: /[.?!…]["'”’»)]*$/.test(en[i].text),
+  });
+
+  const text = async name => { const f = files.find(f => baseName(f).toLowerCase() === name); return f ? f.text() : ''; };
+  const url = ((await text('link.txt')).match(/https?:\/\/\S+/) || [''])[0];
+  const audios = files.filter(f => /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(baseName(f)));
+  const sameSlug = f => baseName(f).replace(/\.[^.]+$/, '').toLowerCase() === slug.toLowerCase();
+  const media = {
+    youtube: youtubeId(url),
+    video: files.find(f => /\.(mp4|webm|mov|m4v)$/i.test(baseName(f))) || null,
+    audio: audios.find(sameSlug) || (audios.length === 1 ? audios[0] : null),
+  };
+  const pref = ((await text('video.yaml')).match(/^\s*media\s*:\s*["']?(\w+)/mi) || ['', ''])[1].toLowerCase();
+
+  leaveMedia();
+  V = { slug, lang: baseName(src).slice(-6, -4).toLowerCase(), items, media, fileMarks: null };
+  const saved = LS.get(STORE(slug));
+  applyStore(saved);
+
+  // arquivo de marcações dentro da pasta: usa sozinho se não há nada salvo aqui; senão, oferece quando é mais novo
+  const mf = files.find(f => baseName(f).toLowerCase() === (slug + '.marcas.json').toLowerCase());
+  if (mf) {
+    try {
+      const data = JSON.parse(await mf.text());
+      if (validStore(data)) {
+        if (!saved) { applyStore(data); save(data.updated); }
+        else if ((data.updated || 0) > (saved.updated || 0)) V.fileMarks = data;
+      }
+    } catch (e) { toast('O arquivo de marcações da pasta não pôde ser lido.'); }
+  }
+
+  const order = { youtube: 'youtube', yt: 'youtube', video: 'video', localvideo: 'video', mp3: 'audio', audio: 'audio' };
+  const online = navigator.onLine !== false;
+  const avail = ['youtube', 'video', 'audio'].filter(m => media[m]);
+  const first = avail.find(m => m !== 'youtube' || online) || 'none';
+  setMode(avail.includes(order[pref]) && (order[pref] !== 'youtube' || online) ? order[pref] : first);
+
+  $('folder-label').textContent = 'Trocar de vídeo';
+  $('load-msg').textContent = pt.length !== en.length ? `Atenção: ${pt.length} frases em português e ${en.length} no original. Usando ${n}.` : '';
+  studySet = pos < n ? 'next' : 'redo';
+  fillRange(); renderSetup();
+}
+
+/* ================================================================
+   MARCAÇÕES (difíceis, destaques e posição), por vídeo
+   ================================================================ */
+const validStore = d => !!d && d.v === 1 && !!d.frases && typeof d.frases === 'object';
+const hardList = () => V.items.map((_, i) => i).filter(i => marks[i] && marks[i].d);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function toStore(updated) {
+  const frases = {};
+  for (const i in marks) { const m = marks[i]; if (m.d || m.h.length) frases[+i + 1] = { ...(m.d ? { d: 1 } : {}), ...(m.h.length ? { h: m.h } : {}), t: V.items[i].en }; }
+  return { v: 1, slug: V.slug, updated: updated || Date.now(), pos: pos + 1, ...(redo ? { refazer: [redo.from + 1, redo.to + 1, redo.at + 1] } : {}), frases };
+}
+function save(updated) { if (!LS.set(STORE(V.slug), toStore(updated))) toast('O navegador não permitiu salvar as marcações. Exporte o arquivo antes de sair.', 6000); }
+
+/* Cada marcação guarda o texto da frase: se a legenda for refeita e a numeração mudar, ela acompanha o texto. */
+function applyStore(data) {
+  marks = {}; pos = 0; redo = null;
+  if (!validStore(data)) return;
+  const items = V.items;
+  pos = clamp((data.pos | 0) - 1, 0, items.length);
+  if (Array.isArray(data.refazer)) {
+    const [from, to, at] = data.refazer.map(x => (x | 0) - 1);
+    if (from >= 0 && from <= at && at <= to && to < items.length) redo = { from, to, at };
+  }
+  let lost = 0;
+  for (const key in data.frases) {
+    const rec = data.frases[key];
+    if (!rec || typeof rec !== 'object') continue;
+    let i = key - 1;
+    if (!items[i] || (rec.t && items[i].en !== rec.t)) {
+      let best = -1;
+      items.forEach((it, j) => { if (it.en === rec.t && (best < 0 || Math.abs(j - i) < Math.abs(best - i))) best = j; });
+      if (best >= 0) i = best;
+      else if (!items[i] || items[i].words.length !== String(rec.t).split(' ').length) { lost++; continue; }
+    }
+    const max = items[i].words.length - 1;
+    const h = (Array.isArray(rec.h) ? rec.h : []).filter(r => Array.isArray(r) && r[0] >= 0 && r[0] <= r[1] && r[1] <= max).map(r => [r[0] | 0, r[1] | 0]);
+    marks[i] = { d: !!rec.d || !!(marks[i] && marks[i].d), h };
+  }
+  if (lost) toast(`${plural(lost, 'marcação não corresponde', 'marcações não correspondem')} mais às legendas atuais.`, 6000);
+}
+const markOf = i => marks[i] || (marks[i] = { d: false, h: [] });
+
+function exportMarks() {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(toStore(), null, 2)], { type: 'application/json' }));
+  a.href = url; a.download = V.slug + '.marcas.json';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Coloque o arquivo na pasta do vídeo para usá-lo em outro aparelho.', 5000);
+}
+async function importMarks(file) {
+  if (!file) return;
+  let data = null;
+  try { data = JSON.parse(await file.text()); } catch (e) {}
+  if (!validStore(data)) return toast('Esse arquivo não é de marcações desta página.');
+  if (data.slug !== V.slug) return toast(`Essas marcações são de outro vídeo: ${data.slug}.`, 5000);
+  if (Object.keys(toStore().frases).length && !confirm('Substituir as marcações deste vídeo pelas do arquivo?')) return;
+  useStore(data);
+}
+/* Grava um registro vazio em vez de apagar a chave: assim um .marcas.json antigo na pasta não volta sozinho. */
+function resetVideo() {
+  const hard = hardList().length, hl = highlightCount(), n = V.items.length;
+  const lines = [pos >= n ? 'o vídeo concluído' : pos ? `o progresso (frase ${pos + 1} de ${n})` : '', redo ? 'a revisão em andamento' : '',
+    hard ? plural(hard, 'frase difícil', 'frases difíceis') : '', hl ? plural(hl, 'destaque', 'destaques') : ''].filter(Boolean);
+  if (!confirm(`Zerar "${niceTitle(V.slug)}"?\n\nSerá apagado neste navegador:\n${lines.map(l => '• ' + l).join('\n')}\n\nNão dá para desfazer. Os outros vídeos não mudam.`)) return;
+  marks = {}; pos = 0; redo = null; V.fileMarks = null; studySet = 'next';
+  save(); fillRange(); renderSetup();
+  toast('Vídeo zerado.');
+}
+const highlightCount = () => Object.values(marks).reduce((s, m) => s + m.h.length, 0);
+function useStore(data) { applyStore(data); save(data.updated); V.fileMarks = null; if (pos >= V.items.length) studySet = 'redo'; fillRange(); renderSetup(); }
+
+/* ================================================================
+   TELA INICIAL
+   ================================================================ */
+const MODE_LABEL = { youtube: 'YouTube', video: 'Vídeo', audio: 'Áudio', none: 'Só texto' };
+const niceTitle = slug => slug.replace(/_/g, ' ');
+function press(seg, attr, val) { seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
+
+function renderSetup() {
+  const n = V.items.length, hard = hardList().length, hl = highlightCount();
+  $('reset-video').disabled = !(pos || redo || hard || hl);
+  $('video-setup').hidden = false;
+  $('v-title').textContent = niceTitle(V.slug);
+  $('v-info').textContent = `${n} frases · ${plural(hard, 'difícil', 'difíceis')} · ${plural(hl, 'destaque', 'destaques')}`;
+  $('seg-media').innerHTML = ['youtube', 'video', 'audio', 'none'].filter(m => m === 'none' || V.media[m]).map(m => `<button data-media="${m}">${MODE_LABEL[m]}</button>`).join('');
+  press($('seg-media'), 'media', mode);
+  $('set-hard').disabled = !hard;
+  $('set-hard').textContent = hard ? `Difíceis (${hard})` : 'Difíceis';
+  const finished = pos >= n;
+  if (studySet === 'hard' && !hard || studySet === 'next' && finished) studySet = finished ? 'redo' : 'next';
+  $('set-next').disabled = finished;
+  $('set-next').textContent = finished ? 'Concluído' : pos ? 'Continuar' : 'Do início';
+  $('set-redo').textContent = pos ? 'Refazer' : 'Um trecho';
+  press($('seg-set'), 'set', studySet);
+  const kept = finished ? 'O vídeo segue como concluído.' : pos ? `Seu progresso continua guardado na frase ${pos + 1}.` : '';
+  $('set-hint').textContent = studySet === 'next' ? (pos ? `Você parou na frase ${pos + 1} de ${n}.` : '')
+    : studySet === 'redo' && redo ? `Você parou esta revisão na frase ${redo.at + 1}. ${kept}` : kept;
+  $('range-field').hidden = studySet !== 'redo';
+  $('auto-field').hidden = mode === 'none';
+  $('r-from').max = $('r-to').max = n;
+  $('start').textContent = studySet === 'next' && pos ? `Continuar da frase ${pos + 1}` : 'Começar';
+  $('file-marks').hidden = !V.fileMarks;
+  if (V.fileMarks) $('file-marks-text').textContent = `A pasta tem marcações mais novas que as deste navegador (${new Date(V.fileMarks.updated).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}).`;
+}
+
+/* Trecho a refazer: a revisão interrompida ou, sem ela, tudo o que já foi estudado. */
+function fillRange(fresh) {
+  const r = !fresh && redo;
+  $('r-from').value = r ? r.at + 1 : 1;
+  $('r-to').value = r ? r.to + 1 : pos || V.items.length;
+}
+function startFromSetup() {
+  if (studySet === 'hard') return begin('hard', hardList());
+  const n = V.items.length, upTo = to => Array.from({ length: to + 1 }, (_, i) => i);
+  if (studySet === 'next') return begin('next', upTo(n - 1), pos);
+  const from = clamp($('r-from').value | 0 || 1, 1, n) - 1, to = clamp($('r-to').value | 0 || n, from + 1, n) - 1;
+  redo = { from, to, at: from };
+  begin('redo', upTo(to), from);
+}
+
+/* ================================================================
+   SESSÃO
+   Regra única: o original aparece nas frases anteriores à atual e,
+   depois de revelada, na atual. As seguintes ficam ocultas (e fora do DOM).
+   ================================================================ */
+const cur = () => S.members[S.k];
+const isOpen = i => i < cur() || (i === cur() && S.open);
+
+/* Continuar e refazer incluem as frases anteriores ao ponto de partida, para dar para voltar a elas. */
+function begin(set, members, k = 0) {
+  if (!members.length) return;
+  S = { set, members, k, open: false, seen: new Set() };
+  anchor = null;
+  $('setup').hidden = true; $('study').hidden = false;
+  $('s-title').textContent = niceTitle(V.slug);
+  enterMedia();
+  buildList();
+  go(k, true);
+}
+
+function buildList() {
+  const { items } = V, { members, set } = S, inSession = new Set(members), shown = new Set();
+  // continuar/refazer: do começo do vídeo até o fim do trecho; só difíceis: as vizinhas de cada uma
+  if (set !== 'hard') for (let i = 0; i <= Math.min(items.length - 1, members[members.length - 1] + NEIGHBOURS); i++) shown.add(i);
+  else members.forEach(m => { for (let i = Math.max(0, m - NEIGHBOURS); i <= Math.min(items.length - 1, m + NEIGHBOURS); i++) shown.add(i); });
+  let html = '', prev = -1;
+  for (const i of [...shown].sort((a, b) => a - b)) {
+    if (i !== prev + 1) html += '<div class="gap" aria-hidden="true">⋯</div>';
+    prev = i;
+    html += `<div class="row${items[i].sentEnd ? ' sent-end' : ''}${inSession.has(i) ? '' : ' aside'}" data-i="${i}">`
+      + `<button class="num" data-act="jump" ${inSession.has(i) ? '' : 'disabled'} aria-label="Ir para a frase ${i + 1}">${i + 1}</button>`
+      + `<div class="pt">${escapeHtml(items[i].pt)}</div><div class="en" lang="${V.lang}"></div>`
+      + `<div class="acts"><button class="play" data-act="play" aria-label="Ouvir a frase ${i + 1}"><svg width="13" height="13" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2.5v13l11-6.5z"/></svg></button>`
+      + `<button class="star" data-act="star" aria-label="Marcar a frase ${i + 1} como difícil"></button></div></div>`;
+  }
+  $('list').innerHTML = html;
+  S.rows = new Map([...$('list').querySelectorAll('.row')].map(r => [+r.dataset.i, r]));
+  S.rows.forEach((_, i) => paint(i));
+}
+
+function wordsHTML(i) {
+  const { words } = V.items[i], hs = marks[i] ? marks[i].h : [];
+  let out = '';
+  words.forEach((w, j) => {
+    if (j) out += ' ';
+    if (hs.some(r => r[0] === j)) out += '<mark>';
+    out += `<span class="w${anchor && anchor.i === i && anchor.w === j ? ' anchor' : ''}" data-w="${j}">${escapeHtml(w)}</span>`;
+    if (hs.some(r => r[1] === j)) out += '</mark>';
+  });
+  return out;
+}
+function paint(i) {
+  const r = S.rows.get(i);
+  if (!r) return;
+  const c = cur(), open = isOpen(i), d = !!(marks[i] && marks[i].d);
+  r.classList.toggle('past', i < c); r.classList.toggle('cur', i === c); r.classList.toggle('future', i > c);
+  if (i === c) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current');
+  r.querySelector('.en').innerHTML = open ? wordsHTML(i) : i === c ? '<button class="reveal" data-act="reveal">Revelar</button>' : '<span class="veil"></span>';
+  r.querySelector('.play').style.visibility = open && mode !== 'none' ? '' : 'hidden';
+  const star = r.querySelector('.star');
+  star.textContent = d ? '★' : '☆'; star.setAttribute('aria-pressed', String(d));
+}
+function renderBar() {
+  const i = cur(), d = !!(marks[i] && marks[i].d), n = S.members.length;
+  $('count').textContent = S.set === 'hard' ? `difícil ${S.k + 1} de ${n} · frase ${i + 1}` : `frase ${i + 1} de ${V.items.length}`;
+  $('main').textContent = !S.open ? 'Revelar' : S.k === n - 1 ? 'Concluir' : 'Próxima';
+  $('prev').disabled = S.k === 0;
+  $('listen').hidden = mode === 'none';
+  $('star').textContent = d ? '★' : '☆'; $('star').classList.toggle('on-mark', d); $('star').setAttribute('aria-pressed', String(d));
+}
+function center(smooth) {
+  const list = $('list'), r = S.rows.get(cur());
+  const top = r.offsetTop + r.offsetHeight / 2 - list.clientHeight * .42;
+  const near = Math.abs(top - list.scrollTop) < list.clientHeight && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  list.scrollTo({ top, behavior: smooth && near ? 'smooth' : 'auto' });
+}
+function go(k, first = false) {
+  if (k < 0) return;
+  if (k >= S.members.length) return finish();
+  stopClip(); dropAnchor();
+  const before = cur();
+  S.k = k; S.open = false; S.seen.add(cur());
+  for (let i = Math.min(before, cur()); i <= Math.max(before, cur()); i++) paint(i);
+  renderBar(); center(!first);
+  track(before);
+}
+/* O progresso só anda para a frente. Refazer guarda a própria posição e só o faz andar se
+   seguir adiante a partir da frase em que ele estava. */
+function track(before) {
+  const c = cur();
+  if (S.set === 'hard') return;
+  if (S.set === 'next') pos = Math.max(pos, c);
+  else {
+    if (before === pos && c > pos) pos = c;
+    redo = { from: Math.min(redo.from, c), to: redo.to, at: c };
+  }
+  save();
+}
+function reveal() {
+  if (S.open) return;
+  S.open = true;
+  paint(cur()); renderBar();
+  if (mode !== 'none' && $('autoplay').checked) playClip(cur(), { quiet: true });
+}
+const advance = () => S.open ? go(S.k + 1) : reveal();
+
+function toggleStar(i) {
+  const m = markOf(i);
+  m.d = !m.d;
+  save(); paint(i); renderBar();
+}
+function finish() {
+  stopClip();
+  if (S.set !== 'hard') {
+    if (cur() === pos) pos++;          // no fim do vídeo, passa a valer o total: concluído
+    if (S.set === 'redo') redo = null;
+    save();
+  }
+  const hard = hardList().length, n = S.seen.size;
+  $('done-text').textContent = `Você passou por ${plural(n, 'frase', 'frases')}. ${hard ? `O vídeo tem ${plural(hard, 'marcada como difícil', 'marcadas como difíceis')}.` : 'Nenhuma está marcada como difícil.'}`;
+  $('done-hard').hidden = !hard;
+  $('dlg-done').showModal();
+}
+function exitStudy() {
+  leaveMedia(); dropAnchor();
+  S = null;
+  $('list').innerHTML = '';
+  $('study').hidden = true; $('setup').hidden = false;
+  fillRange(); renderSetup();
+}
+
+/* ---- destaques: primeiro toque = início, segundo = fim ---- */
+function dropAnchor() { if (!anchor) return; const { i } = anchor; anchor = null; if (S) paint(i); }
+function tapWord(i, w) {
+  const m = markOf(i);
+  if (!anchor || anchor.i !== i) {
+    dropAnchor();
+    const at = m.h.findIndex(r => w >= r[0] && w <= r[1]);
+    if (at >= 0) { m.h.splice(at, 1); save(); toast('Destaque removido.'); }
+    else { anchor = { i, w }; toast('Agora toque na última palavra da expressão.'); }
+  } else {
+    let a = Math.min(anchor.w, w), b = Math.max(anchor.w, w);
+    m.h = m.h.filter(r => { if (r[1] < a || r[0] > b) return true; a = Math.min(a, r[0]); b = Math.max(b, r[1]); return false; });
+    m.h.push([a, b]);
+    m.h.sort((x, y) => x[0] - y[0]);
+    anchor = null;
+    $('toast').classList.remove('show');
+    save();
+  }
+  paint(i);
+}
+
+/* ================================================================
+   MÍDIA
+   Vídeo e YouTube: toca e pausa pelo tempo real do player.
+   MP3: recorta o arquivo nos quadros exatos do trecho. O seek do navegador
+   em MP3 de taxa variável é aproximado e erraria o começo da frase.
+   ================================================================ */
+let yt = null, ytReady = false, el = null, elUrl = '', clipUrl = '', poll = null, playing = -1, mp3 = null, clipKey = '', playId = 0;
+
+function setMode(m) {
+  mode = m; mp3 = null;
+  if (m === 'audio' && /\.mp3$/i.test(baseName(V.media.audio))) {
+    const job = mp3 = { ready: false, index: null };
+    V.media.audio.arrayBuffer().then(b => { job.index = indexMp3(new Uint8Array(b)); }).catch(() => {}).finally(() => { job.ready = true; });
+  }
+}
+
+/* Posição em bytes de cada quadro do MP3. Devolve null se o arquivo não parecer um MP3 Layer III comum. */
+function indexMp3(b) {
+  const KBPS1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], KBPS2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  let p = 0, rate = 0, spf = 0, skipped = 0;
+  const off = [];
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) p = 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127));
+  while (p + 4 < b.length) {
+    const ver = b[p + 1] >> 3 & 3, br = b[p + 2] >> 4, sr = b[p + 2] >> 2 & 3;
+    if (b[p] !== 0xFF || (b[p + 1] & 0xE0) !== 0xE0 || (b[p + 1] >> 1 & 3) !== 1 || ver === 1 || !br || br === 15 || sr === 3) { p++; if (++skipped > 200000) return null; continue; }
+    const v1 = ver === 3, hz = [44100, 48000, 32000][sr] / (v1 ? 1 : ver === 2 ? 2 : 4);
+    rate = rate || hz; spf = spf || (v1 ? 1152 : 576);
+    const size = Math.floor((v1 ? 144000 * KBPS1[br] : 72000 * KBPS2[br]) / hz) + (b[p + 2] >> 1 & 1);
+    // o primeiro quadro costuma ser só o cabeçalho Xing/Info, sem som
+    if (!off.length && !skipped && /Xing|Info/.test(String.fromCharCode(...b.subarray(p, p + 48)))) { skipped = 1; p += size; continue; }
+    off.push(p); p += size;
+  }
+  if (off.length < 10) return null;
+  off.push(Math.min(p, b.length));
+  return { off, sec: spf / rate, delay: 1105 / rate };
+}
+function mp3Slice(ix, a, z) {
+  const last = ix.off.length - 1, f0 = clamp(Math.floor((a + ix.delay) / ix.sec), 0, last - 1), f1 = clamp(Math.ceil((z + ix.delay) / ix.sec), f0 + 1, last);
+  return V.media.audio.slice(ix.off[f0], ix.off[f1], 'audio/mpeg');
+}
+
+function bounds(i) {
+  const it = V.items[i];
+  if (it.start == null || it.end == null) return null;
+  const a = Math.max(0, it.start - LEAD_IN);
+  return { a, z: Math.max(a + .1, it.end + TAIL_OUT) };
+}
+function setPlaying(i) {
+  if (playing === i) return;
+  if (S && S.rows) { const o = S.rows.get(playing), n = S.rows.get(i); if (o) o.classList.remove('playing'); if (n) n.classList.add('playing'); }
+  playing = i;
+}
+function stopClip() {
+  clearInterval(poll); poll = null;
+  if (mode === 'youtube') { if (ytReady) try { yt.pauseVideo(); } catch (e) {} }
+  else if (el) el.pause();
+  setPlaying(-1);
+}
+
+function enterMedia() {
+  leaveMedia();
+  const hasVideo = mode === 'youtube' || mode === 'video';
+  $('media').hidden = !hasVideo; $('study').classList.toggle('has-video', hasVideo);
+  if (mode === 'youtube') return loadYouTube();
+  if (mode === 'none') return;
+  el = document.createElement(mode === 'video' ? 'video' : 'audio');
+  el.preload = 'auto';
+  if (mode === 'video') { el.controls = true; el.playsInline = true; el.setAttribute('playsinline', ''); $('shell').append(el); }
+  if (mode === 'video' || !mp3) el.src = elUrl = URL.createObjectURL(V.media[mode]);
+  const mine = el;
+  el.onerror = () => { if (el === mine && el.getAttribute('src')) fallback(mode === 'video' ? 'O navegador não conseguiu tocar o vídeo.' : 'O navegador não conseguiu tocar o áudio.'); };
+}
+function leaveMedia() {
+  stopClip();
+  if (yt) { try { yt.destroy(); } catch (e) {} }
+  yt = null; ytReady = false;
+  if (el) { el.onerror = el.onended = null; el.removeAttribute('src'); el.load(); el = null; }
+  if (elUrl) URL.revokeObjectURL(elUrl);
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  elUrl = clipUrl = clipKey = '';
+  $('shell').innerHTML = '';
+}
+/* Se a mídia falhar durante o estudo, passa para a próxima que houver na pasta. */
+function fallback(msg) {
+  const chain = ['youtube', 'video', 'audio'], next = chain.slice(chain.indexOf(mode) + 1).find(m => V.media[m]) || 'none';
+  leaveMedia(); setMode(next); enterMedia();
+  if (S) { S.rows.forEach((_, i) => paint(i)); renderBar(); }
+  toast(`${msg} ${next === 'none' ? 'Seguindo só com o texto.' : `Usando: ${MODE_LABEL[next].toLowerCase()}.`}`, 6000);
+}
+
+function loadYouTube() {
+  $('shell').innerHTML = '<div id="yt"></div>';
+  const target = $('yt'), alive = () => mode === 'youtube' && target.isConnected;
+  const create = () => {
+    if (!alive()) return;
+    const playerVars = { enablejsapi: 1, playsinline: 1, rel: 0 };
+    if (/^https?:$/.test(location.protocol)) playerVars.origin = location.origin;
+    const p = yt = new YT.Player(target, { width: '100%', height: '100%', videoId: V.media.youtube, playerVars, events: {
+      onReady: () => { if (yt === p) { ytReady = true; const f = p.getIframe(); f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); } },
+      // a legenda do YouTube mostraria as próximas frases; se o usuário a ligar pelo CC, volta a sair no próximo trecho
+      onStateChange: e => { if (e.data === YT.PlayerState.PLAYING) try { p.unloadModule('captions'); } catch (err) {} },
+      onError: e => { if (yt === p) fallback(e.data === 153 ? 'O YouTube exige abrir a página por http://localhost (erro 153).' : 'O YouTube não carregou este vídeo.'); },
+    } });
+  };
+  if (window.YT && YT.Player) return create();
+  window.onYouTubeIframeAPIReady = create;
+  const old = document.querySelector('script[data-yt]');
+  if (old) old.remove();
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api'; s.dataset.yt = '1';
+  s.onerror = () => { if (alive()) fallback('Sem conexão com o YouTube.'); };
+  document.head.append(s);
+}
+
+/* Toca o trecho da frase i. resume = continua de onde pausou, se ainda estiver dentro do trecho. */
+function playClip(i, { resume = false, quiet = false } = {}) {
+  if (mode === 'none') return;
+  const b = bounds(i);
+  if (!b) return toast('Esta frase não tem marcação de tempo.');
+  if (mode === 'youtube' ? !ytReady : mode === 'audio' && mp3 && !mp3.ready) { if (!quiet) toast('A mídia ainda está carregando.'); return; }
+  stopClip();
+  const done = () => { stopClip(); clipKey = ''; };
+  // um play() interrompido por outro também rejeita: só o pedido mais recente pode apagar o indicador
+  const id = ++playId, startEl = () => el.play().catch(() => { if (id === playId) setPlaying(-1); });
+  const same = resume && clipKey === mode + i;
+  clipKey = mode + i;
+
+  if (mode === 'audio' && mp3 && mp3.index) {
+    if (!same) {
+      if (clipUrl) URL.revokeObjectURL(clipUrl);
+      el.src = clipUrl = URL.createObjectURL(mp3Slice(mp3.index, b.a, b.z));
+    }
+    el.onended = done;
+    startEl();
+    setPlaying(i);
+    return;
+  }
+  if (mode === 'audio' && !el.getAttribute('src')) el.src = elUrl = URL.createObjectURL(V.media.audio);   // mp3 que não deu para indexar
+
+  const now = () => mode === 'youtube' ? yt.getCurrentTime() : el.currentTime;
+  const keep = same && now() >= b.a && now() < b.z - CLIP_EPSILON;
+  if (mode === 'youtube') { if (!keep) yt.seekTo(b.a, true); yt.playVideo(); }
+  else { if (!keep) el.currentTime = b.a; startEl(); }
+  setPlaying(i);
+  const deadline = Date.now() + (b.z - b.a) * 1000 + 12000;   // rede de segurança se o player travar
+  let inside = keep;
+  poll = setInterval(() => {
+    const t = now();
+    inside = inside || (t >= b.a - .5 && t < b.z);            // ignora o tempo antigo até o seek valer
+    if ((inside && t >= b.z - CLIP_EPSILON) || Date.now() > deadline) done();
+  }, 60);
+}
+function toggleClip() { playing >= 0 ? stopClip() : playClip(cur(), { resume: true }); }
+
+/* ================================================================
+   EVENTOS
+   ================================================================ */
+for (const id of ['in-folder', 'in-files']) $(id).addEventListener('change', e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';   // permite escolher a mesma pasta de novo
+  loadFiles(files).catch(err => { console.error(err); $('load-msg').textContent = 'Não consegui ler os arquivos: ' + err.message; });
+});
+$('in-marks').addEventListener('change', e => { const f = e.target.files[0]; importMarks(f).finally(() => { e.target.value = ''; }); });
+$('export').onclick = exportMarks;
+$('reset-video').onclick = resetVideo;
+$('use-file-marks').onclick = () => useStore(V.fileMarks);
+$('seg-media').onclick = e => { const b = e.target.closest('button'); if (b) { setMode(b.dataset.media); renderSetup(); } };
+$('seg-set').onclick = e => { const b = e.target.closest('button'); if (b) { studySet = b.dataset.set; renderSetup(); } };
+$('r-reset').onclick = () => fillRange(true);
+$('start').onclick = startFromSetup;
+$('autoplay').checked = (LS.get(PREFS) || {}).autoplay !== false;
+$('autoplay').onchange = () => LS.set(PREFS, { autoplay: $('autoplay').checked });
+
+$('exit').onclick = exitStudy;
+$('help').onclick = () => $('dlg-help').showModal();
+document.querySelector('[data-close]').onclick = () => $('dlg-help').close();
+$('done-hard').onclick = () => { $('dlg-done').close(); begin('hard', hardList()); };
+$('done-home').onclick = () => { $('dlg-done').close(); exitStudy(); };
+$('main').onclick = advance;
+$('prev').onclick = () => go(S.k - 1);
+$('listen').onclick = toggleClip;
+$('star').onclick = () => toggleStar(cur());
+
+$('list').addEventListener('click', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  const i = +row.dataset.i, w = e.target.closest('.w'), b = e.target.closest('[data-act]');
+  if (w) return tapWord(i, +w.dataset.w);
+  if (!b) return;
+  if (b.dataset.act === 'reveal') reveal();
+  else if (b.dataset.act === 'star') toggleStar(i);
+  else if (b.dataset.act === 'play') playing === i ? stopClip() : playClip(i);
+  else if (b.dataset.act === 'jump') go(S.members.indexOf(i));
+});
+// depois de um clique de mouse/toque, devolve o foco à página: Enter e Espaço seguem valendo para a sessão
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail > 0 && S) b.blur(); });
+
+// girar o aparelho ou mudar a largura da janela refaz as quebras de linha: mantém a frase atual à vista
+let lastWidth = innerWidth;
+addEventListener('resize', () => { if (innerWidth === lastWidth) return; lastWidth = innerWidth; if (S) center(false); });
+
+document.addEventListener('keydown', e => {
+  if (!S || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]')) return;
+  const onButton = e.target.tagName === 'BUTTON', key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const act = {
+    Enter: onButton ? null : advance, ' ': onButton ? null : advance,
+    ArrowRight: () => go(S.k + 1), ArrowLeft: () => go(S.k - 1), a: () => go(S.k - 1),
+    p: toggleClip, r: () => playClip(cur()), d: () => toggleStar(cur()), Escape: dropAnchor,
+  }[key];
+  if (!act) return;
+  e.preventDefault();
+  if (!e.repeat) act();
+});
+</script>
+</body>
+</html>
