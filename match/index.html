@@ -749,6 +749,7 @@ const state = {
   orderMode: 'sequencial', navWrapped: false, isChecked: false, ignoreEnterUntil: 0,
   hardMode: false,
   difficult: new Set(),
+  legSlug: '',                   // vídeo atual (Por mídia), para as marcações de difíceis
   start: 1, end: 1,
   // mídia
   currentAudio: null, youtubePlayer: null, localVideoObjectUrl: '',
@@ -1088,7 +1089,7 @@ async function loadLegacyFile(which, file){
   if (!file) return;
   const parsed = await readFileParsed(file);
   if (which==='source'){ state.rawSource = parsed; els.srcLabel.textContent = '✓ '+file.name; els.srcBtn.classList.add('loaded'); }
-  else { state.rawTarget = parsed; els.tgtLabel.textContent = '✓ '+file.name; els.tgtBtn.classList.add('loaded'); }
+  else { state.rawTarget = parsed; state.legSlug = fileBaseName(file).replace(/(\.[a-z]{2})?\.(srt|txt)$/i,''); els.tgtLabel.textContent = '✓ '+file.name; els.tgtBtn.classList.add('loaded'); }
   if (state.rawSource && state.rawTarget){
     const total = Math.min(state.rawSource.length, state.rawTarget.length);
     els.legStart.disabled=false; els.legEnd.disabled=false; els.legAll.disabled=false;
@@ -1224,7 +1225,7 @@ function buildUniverse(){
         answers: splitVariants((typeof t==='string'?t:t.text)||''),
         startTime: (t&&t.start!=null)?t.start:(s&&s.start!=null?s.start:null),
         endTime: (t&&t.end!=null)?t.end:(s&&s.end!=null?s.end:null),
-        key: `leg:${i}`,
+        key: `leg:${state.legSlug}:${i}`,   // inclui o vídeo: a posição sozinha se repetiria em todos
       });
     }
   }
