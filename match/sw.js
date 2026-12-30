@@ -9,7 +9,7 @@
    - Todo o resto (YouTube, blob: dos arquivos escolhidos) não passa por aqui. */
 
 const PREFIX = 'match-';
-const CACHE = PREFIX + 'a23dc22110';
+const CACHE = PREFIX + '91d794b2b1';
 const FONTS = PREFIX + 'fontes';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const NETWORK_TIMEOUT = 4000;

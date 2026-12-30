@@ -316,11 +316,18 @@ html.app-mode body>header, html.app-mode body>main, html.app-mode #toast { displ
 </style>
 <!-- PWA: acrescentado por publicar.py. Não edite esta cópia; a origem é english_in_use/english_in_use_cards.html -->
 <meta name="theme-color" content="#f5f7fa">
+<style>
+.ios-topo { display: none }
+@media (display-mode: standalone) {
+  .ios-topo { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 2; height: max(12px, env(safe-area-inset-top)); background-color: var(--a-bg, var(--bg)) }
+}
+</style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
 </head><body>
+<div class="ios-topo" aria-hidden="true"></div>
 <header><div class="wrap">
 <div class="hero"><button id="to-app" class="to-app primary" hidden>Open study app</button><div class="eyebrow">American English / Active recall</div><h1>English in Use</h1><p class="intro">Communicative grammar cards. Connect an intention to a natural English structure. Say your answer before revealing the model, then reuse the pattern in a new context.</p></div>
 <div class="toolbar">

@@ -20,7 +20,7 @@
    ================================================================ */
 
 const CACHE_PREFIX = 'estacao-';
-const VERSION = '539b779d64';
+const VERSION = '66d1026880';
 const CACHE_VERSION = CACHE_PREFIX + VERSION;
 const RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
 

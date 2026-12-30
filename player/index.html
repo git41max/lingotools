@@ -472,9 +472,17 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
   }
+
+  /* App instalado no iPhone: sem um elemento fixo, opaco, da largura da tela e
+     com mais de 10px no topo, o iOS 26+ desfoca essa área. */
+  .ios-topo { display: none; }
+  @media (display-mode: standalone) {
+    .ios-topo { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 2; height: max(12px, env(safe-area-inset-top)); background-color: var(--bg); }
+  }
 </style>
 </head>
 <body>
+<div class="ios-topo" aria-hidden="true"></div>
 
 <audio id="player-audio" preload="auto"></audio>
 
